@@ -303,6 +303,19 @@
       color: #fff;
       cursor: pointer;
     }
+    .btn-exit {
+      display: none;
+      width: 100%;
+      margin-top: 10px;
+      border: 0;
+      border-radius: 12px;
+      padding: 13px;
+      font-size: 15px;
+      font-weight: 800;
+      background: #2c241f;
+      color: #fff;
+      cursor: pointer;
+    }
     .history-box { display: none; }
     .history-item {
       border: 1px solid var(--line);
@@ -313,6 +326,48 @@
       background: #fcfaf7;
     }
     .muted { color: var(--muted); font-size: 13px; }
+
+    /* Custom Pop-up Modal (ไม่มีชื่อโดเมน) */
+    .modal-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(24, 18, 14, 0.55);
+      z-index: 9999;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+    }
+    .modal-backdrop.show { display: flex; }
+    .modal-card {
+      width: 100%;
+      max-width: 360px;
+      background: #fff;
+      border-radius: 18px;
+      padding: 20px 18px;
+      border: 1px solid var(--line);
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.22);
+      text-align: center;
+    }
+    .modal-title { font-size: 17px; font-weight: 800; margin-bottom: 8px; }
+    .modal-body {
+      font-size: 14px;
+      color: var(--ink);
+      white-space: pre-line;
+      line-height: 1.5;
+      margin-bottom: 16px;
+    }
+    .modal-btn {
+      width: 100%;
+      border: 0;
+      border-radius: 12px;
+      padding: 12px;
+      font-size: 15px;
+      font-weight: 800;
+      background: var(--accent);
+      color: #fff;
+      cursor: pointer;
+    }
   </style>
 </head>
 <body>
@@ -392,9 +447,9 @@
         <div class="promo-note" id="promoNote"></div>
       </div>
 
-      <button class="btn-submit" type="button" id="submitBtn" onclick="submitOrder()">✅ ยืนยันและส่งออเดอร์</button>
+      <button class="btn-submit" type="button" id="submitBtn" onclick="submitOrder()">ยืนยันออเดอร์ + ชำระเงิน</button>
 
-      <!-- แสดงหลังยืนยันและส่งออเดอร์ เพื่อสแกน QR Code แล้วค่อยแนบสลิป -->
+      <!-- แสดงหลังยืนยันออเดอร์ เพื่อสแกน QR Code แล้วค่อยแนบสลิป -->
       <div class="payment-box" id="paymentBox">
         <div style="font-weight:800; font-size:15px;">💳 ชำระเงินและแนบสลิป</div>
         <div class="muted" id="createdOrderInfo" style="margin-top:4px;"></div>
@@ -407,7 +462,17 @@
         <label for="slipInput">🧾 แนบสลิปโอนเงิน</label>
         <input type="file" id="slipInput" accept="image/*" />
         <button class="btn-slip" type="button" id="uploadSlipBtn" onclick="uploadSlipForOrder()">📤 ส่งสลิปโอนเงิน</button>
+        <button class="btn-exit" type="button" id="exitMenuBtn" onclick="exitMenuApp()">🚪 ออกจากเมนู</button>
       </div>
+    </div>
+  </div>
+
+  <!-- Custom Pop-up -->
+  <div class="modal-backdrop" id="popupModal" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="modal-title" id="popupTitle">Playground Coffee & Co</div>
+      <div class="modal-body" id="popupBody"></div>
+      <button class="modal-btn" type="button" id="popupOkBtn" onclick="closePopup()">ตกลง</button>
     </div>
   </div>
 
@@ -424,11 +489,41 @@
     let selectedDays = [];
     let cart = [];
     let lastSubmittedOrderId = '';
+    let popupCallback = null;
 
     const nowInit = new Date();
     let calYear = nowInit.getFullYear();
     let calMonth = nowInit.getMonth();
     let editingCartIndex = null;
+
+    function showPopup(message, title = 'Playground Coffee & Co', onClose = null) {
+      document.getElementById('popupTitle').textContent = title;
+      document.getElementById('popupBody').textContent = message;
+      popupCallback = typeof onClose === 'function' ? onClose : null;
+      document.getElementById('popupModal').classList.add('show');
+    }
+
+    function closePopup() {
+      document.getElementById('popupModal').classList.remove('show');
+      if (popupCallback) {
+        const cb = popupCallback;
+        popupCallback = null;
+        cb();
+      }
+    }
+
+    function exitMenuApp() {
+      try {
+        if (window.liff && liff.isInClient()) {
+          liff.closeWindow();
+          return;
+        }
+      } catch (e) {}
+      window.close();
+      setTimeout(() => {
+        showPopup('ปิดหน้าต่างอัตโนมัติไม่ได้ในเบราว์เซอร์นี้ สามารถกดปุ่มย้อนกลับหรือปิดแท็บได้เลยครับ', 'ออกจากเมนู');
+      }, 250);
+    }
 
     function fallbackMenuEmoji(name, category) {
       const n = String(name || '').toLowerCase();
@@ -453,26 +548,23 @@
     }
 
     function resolveMenuEmoji(menu) {
-  if (!menu || typeof menu !== 'object') return '';
-  const candidates = [
-    menu.emoji,
-    menu.Emoji,
-    menu.icon,
-    menu.Icon,
-    menu.menuEmoji
-  ];
-  for (const val of candidates) {
-    if (val !== undefined && val !== null) {
-      const cleaned = String(val).trim();
-      if (cleaned) return cleaned;
+      const candidates = [menu && menu.emoji, menu && menu.Emoji, menu && menu.icon, menu && menu.Icon];
+      for (const val of candidates) {
+        if (val !== undefined && val !== null && String(val).trim()) {
+          return String(val).trim();
+        }
+      }
+      return fallbackMenuEmoji(menu && menu.name, menu && menu.category);
     }
-  }
-  return fallbackMenuEmoji(menu.name, menu.category);
-}
 
     function resolveBeanEmoji(bean) {
-      const sheetEmoji = bean && (bean.emoji || bean.Emoji);
-      return sheetEmoji ? String(sheetEmoji).trim() : fallbackBeanEmoji(bean && bean.name);
+      const candidates = [bean && bean.emoji, bean && bean.Emoji, bean && bean.icon, bean && bean.Icon];
+      for (const val of candidates) {
+        if (val !== undefined && val !== null && String(val).trim()) {
+          return String(val).trim();
+        }
+      }
+      return fallbackBeanEmoji(bean && bean.name);
     }
 
     function formatIsoDate(y, m, d) {
@@ -721,14 +813,14 @@
       const beanVal = String(document.getElementById('beanSelect').value || '').trim();
       const sweetness = String(document.getElementById('sweetnessSelect').value || '').trim();
 
-      if (!menuVal) return alert('กรุณาเลือก Menu เมนูเครื่องดื่มก่อนครับ');
-      if (!beanVal) return alert('กรุณาเลือก Beans เมล็ดกาแฟก่อนครับ');
-      if (!sweetness) return alert('กรุณาเลือก Sweetness ระดับความหวานก่อนครับ');
+      if (!menuVal) return showPopup('กรุณาเลือก Menu เมนูเครื่องดื่มก่อนครับ');
+      if (!beanVal) return showPopup('กรุณาเลือก Beans เมล็ดกาแฟก่อนครับ');
+      if (!sweetness) return showPopup('กรุณาเลือก Sweetness ระดับความหวานก่อนครับ');
 
       const menu = menusData.find(m => String(m.id ?? m.code ?? m.name) === menuVal);
       const bean = beansData.find(b => String(b.id ?? b.code ?? b.name) === beanVal);
       if (!menu || !bean) {
-        return alert('ไม่พบข้อมูลเมนูหรือเมล็ดกาแฟ กรุณากดโหลดใหม่ครับ');
+        return showPopup('ไม่พบข้อมูลเมนูหรือเมล็ดกาแฟ กรุณากดโหลดใหม่ครับ');
       }
 
       const unitPrice = Number(menu.price || 0) + Number(bean.addPrice || 0);
@@ -867,14 +959,14 @@
     }
 
     async function submitOrder() {
-      if (!cart.length) return alert('กรุณาเพิ่มเครื่องดื่มลงตะกร้าก่อนครับ');
+      if (!cart.length) return showPopup('กรุณาเพิ่มเครื่องดื่มลงตะกร้าก่อนครับ');
 
       const allDatesSet = new Set(selectedDays);
       cart.forEach(item => (item.dates || []).forEach(d => allDatesSet.add(d)));
       const allDates = Array.from(allDatesSet);
 
       if (!allDates.length) {
-        return alert('กรุณาเลือกวันรับเครื่องดื่มอย่างน้อย 1 วันครับ');
+        return showPopup('กรุณาเลือกวันรับเครื่องดื่มอย่างน้อย 1 วันครับ');
       }
 
       const customerName = document.getElementById('customerName').value.trim() || lineProfile.displayName || 'ลูกค้า';
@@ -893,7 +985,7 @@
 
       const btn = document.getElementById('submitBtn');
       btn.disabled = true;
-      btn.textContent = '⏳ กำลังส่งออเดอร์...';
+      btn.textContent = '⏳ กำลังยืนยันออเดอร์...';
 
       try {
         const res = await fetch(API_URL, {
@@ -922,10 +1014,14 @@
         document.getElementById('createdOrderInfo').textContent =
           `รหัสออเดอร์: ${lastSubmittedOrderId} · ยอดสุทธิ ${Number(totalPrice).toLocaleString()} บาท`;
         document.getElementById('paymentBox').style.display = 'block';
+        document.getElementById('exitMenuBtn').style.display = 'none';
         document.getElementById('slipInput').value = '';
         document.getElementById('paymentBox').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 
-        alert(`✅ ยืนยันออเดอร์แล้ว (${lastSubmittedOrderId})\nกรุณาสแกน QR Code แล้วแนบสลิปโอนเงินด้านล่างครับ`);
+        showPopup(
+          `รหัส: ${lastSubmittedOrderId}\nยอดสุทธิ: ${Number(totalPrice).toLocaleString()} บาท\nกรุณาสแกน QR Code แล้วแนบสลิปโอนเงินด้านล่างครับ`,
+          'ยืนยันออเดอร์แล้ว'
+        );
 
         cart = [];
         selectedDays = [];
@@ -935,17 +1031,17 @@
         renderSchedule();
         updateTotals();
       } catch (err) {
-        alert('❌ เกิดข้อผิดพลาด: ' + err.message);
+        showPopup(err.message, 'เกิดข้อผิดพลาด');
       } finally {
         btn.disabled = false;
-        btn.textContent = '✅ ยืนยันและส่งออเดอร์';
+        btn.textContent = 'ยืนยันออเดอร์ + ชำระเงิน';
       }
     }
 
     async function uploadSlipForOrder() {
-      if (!lastSubmittedOrderId) return alert('กรุณายืนยันและส่งออเดอร์ก่อนครับ');
+      if (!lastSubmittedOrderId) return showPopup('กรุณายืนยันออเดอร์ก่อนครับ');
       const slipFile = document.getElementById('slipInput').files[0];
-      if (!slipFile) return alert('กรุณาเลือกรูปสลิปโอนเงินก่อนครับ');
+      if (!slipFile) return showPopup('กรุณาเลือกรูปสลิปโอนเงินก่อนครับ');
 
       const btn = document.getElementById('uploadSlipBtn');
       btn.disabled = true;
@@ -966,10 +1062,11 @@
         const json = await res.json();
         if (!json.ok) throw new Error(json.error || 'อัปโหลดสลิปไม่สำเร็จ');
 
-        alert(`✅ แนบสลิปเรียบร้อยแล้ว\nรหัสออเดอร์: ${lastSubmittedOrderId}`);
         document.getElementById('slipInput').value = '';
+        document.getElementById('exitMenuBtn').style.display = 'block';
+        showPopup(`แนบสลิปเรียบร้อยแล้ว\nรหัสออเดอร์: ${lastSubmittedOrderId}`, 'ส่งสลิปสำเร็จ');
       } catch (err) {
-        alert('❌ ส่งสลิปไม่สำเร็จ: ' + err.message);
+        showPopup(err.message, 'ส่งสลิปไม่สำเร็จ');
       } finally {
         btn.disabled = false;
         btn.textContent = '📤 ส่งสลิปโอนเงิน';
