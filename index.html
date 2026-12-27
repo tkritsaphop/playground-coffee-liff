@@ -690,8 +690,8 @@
 
       const unitPrice = Number(menu.price || 0) + Number(bean.addPrice || 0);
       const lineTotal = unitPrice * selectedQty;
-      const menuEmoji = getMenuEmoji(menu.name, menu.category);
-      const beanEmoji = getBeanEmoji(bean.name);
+      const menuEmoji = m.emoji || getMenuEmoji(m.name, m.category);
+      const beanEmoji = b.emoji || getBeanEmoji(b.name);
 
       cart.push({
         menuId: menu.id,
