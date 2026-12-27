@@ -215,9 +215,9 @@
     <div class="card">
       <span class="badge-step">ขั้นตอน 1 / 2</span>
       <div class="tabs">
-        <button class="tab active" onclick="setOrderType('Daily', this)">เลือกวัน<br><small>ราคาปกติ</small></button>
-        <button class="tab" onclick="setOrderType('Weekly', this)">รายสัปดาห์<br><small>5 วัน+ ลด 3%</small></button>
-        <button class="tab" onclick="setOrderType('Monthly', this)">รายเดือน<br><small>ลด 5%</small></button>
+        <button class="tab active" onclick="setOrderType('Daily', this)">เลือกวัน<br></button>
+        <button class="tab" onclick="setOrderType('Weekly', this)">รายสัปดาห์<br></button>
+        <button class="tab" onclick="setOrderType('Monthly', this)">รายเดือน<br></button>
       </div>
 
       <div id="dailySection">
@@ -247,15 +247,15 @@
     </div>
 
     <div class="card" id="menuEditorCard">
-      <label id="editingDayLabel" style="margin-top:0; font-size:14px;">เลือกเมนูเครื่องดื่ม</label>
+      <label id="editingDayLabel" style="margin-top:0; font-size:14px;">Menu เมนูเครื่องดื่ม</label>
       <select id="menuSelect" onchange="onMenuChange()"></select>
 
       <div id="beanWrap">
-        <label>เลือกเมล็ดกาแฟ</label>
+        <label>Beans เมล็ดกาแฟ</label>
         <select id="beanSelect"></select>
       </div>
 
-      <label>ระดับความหวาน</label>
+      <label>Sweetness ความหวาน</label>
       <select id="sweetnessSelect">
         <option value="ไม่หวาน (0%)">ไม่หวาน (0%)</option>
         <option value="หวานน้อย (25%)">หวานน้อย (25%)</option>
@@ -266,7 +266,7 @@
       <label>จำนวนแก้ว</label>
       <input type="number" id="qtyInput" value="1" min="1">
 
-      <button type="button" class="btn-ghost" onclick="addItemToCart()">+ เพิ่มรายการนี้ลงตะกร้า (สั่งได้หลายเมนู)</button>
+      <button type="button" class="btn-ghost" onclick="addItemToCart()">+ เพิ่มลงตะกร้า </button>
 
       <div id="cartSection" class="hidden" style="margin-top:12px;">
         <label style="margin-top:0;">รายการในตะกร้า (<span id="cartCount">0</span> รายการ)</label>
@@ -275,7 +275,7 @@
     </div>
 
     <div class="card">
-      <label style="margin-top:0;">หมายเหตุเพิ่มเติม</label>
+      <label style="margin-top:0;">อยากบอกอะไรกับพ่อค้า</label>
       <textarea id="noteInput" rows="2" placeholder="เช่น แยกน้ำแข็ง, รับช่วง 10:00 น."></textarea>
 
       <div class="summary-box" id="summaryBox" style="margin-top:12px;">กำลังโหลดข้อมูล...</div>
