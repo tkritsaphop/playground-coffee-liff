@@ -453,9 +453,22 @@
     }
 
     function resolveMenuEmoji(menu) {
-      const sheetEmoji = menu && (menu.emoji || menu.Emoji);
-      return sheetEmoji ? String(sheetEmoji).trim() : fallbackMenuEmoji(menu && menu.name, menu && menu.category);
+  if (!menu || typeof menu !== 'object') return '';
+  const candidates = [
+    menu.emoji,
+    menu.Emoji,
+    menu.icon,
+    menu.Icon,
+    menu.menuEmoji
+  ];
+  for (const val of candidates) {
+    if (val !== undefined && val !== null) {
+      const cleaned = String(val).trim();
+      if (cleaned) return cleaned;
     }
+  }
+  return fallbackMenuEmoji(menu.name, menu.category);
+}
 
     function resolveBeanEmoji(bean) {
       const sheetEmoji = bean && (bean.emoji || bean.Emoji);
