@@ -1,0 +1,826 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Playground Coffee & Co</title>
+  <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+  <style>
+    :root {
+      --bg: #FAF6F0;
+      --card: #FFFFFF;
+      --primary: #2B2118;
+      --accent: #6F4E37;
+      --border: #DFD3C3;
+      --muted: #7A6A58;
+      --success: #1E7E34;
+    }
+    * { box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Prompt", sans-serif;
+      background: var(--bg);
+      color: var(--primary);
+      margin: 0;
+      padding: 14px;
+      padding-bottom: 32px;
+    }
+    .header { text-align: center; margin-bottom: 12px; }
+    .header h1 { font-size: 20px; margin: 0; letter-spacing: 0.3px; }
+    .header .sub { font-size: 13px; color: var(--muted); margin-top: 4px; }
+
+    .btn-history-toggle {
+      display: inline-block;
+      margin-top: 8px;
+      padding: 6px 14px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--accent);
+      background: #EFE7DC;
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      cursor: pointer;
+    }
+
+    .card {
+      background: var(--card);
+      border-radius: 14px;
+      padding: 14px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+      margin-bottom: 12px;
+    }
+    .tabs { display: flex; gap: 6px; margin-bottom: 12px; }
+    .tab {
+      flex: 1; padding: 9px 4px;
+      border: 1px solid var(--border); border-radius: 10px;
+      background: #fff; color: var(--primary);
+      font-size: 13px; font-weight: 600; cursor: pointer;
+    }
+    .tab.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .tab small { font-weight: 400; font-size: 11px; opacity: 0.85; }
+
+    label { display: block; font-size: 13px; font-weight: 600; margin: 10px 0 4px; }
+    select, input, textarea {
+      width: 100%; padding: 10px;
+      border: 1px solid var(--border); border-radius: 10px;
+      font-size: 14px; background: #fff; color: var(--primary);
+    }
+
+    .days-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; margin-top: 6px; }
+    .day-btn {
+      padding: 9px 2px; border: 1px solid var(--border); border-radius: 8px;
+      background: #fff; font-size: 12px; font-weight: 600; cursor: pointer; text-align: center;
+    }
+    .day-btn.selected { background: var(--accent); color: #fff; border-color: var(--accent); }
+
+    .day-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; }
+    .day-tab {
+      padding: 7px 11px; border-radius: 20px;
+      border: 1px solid var(--border); background: #fff;
+      font-size: 12px; font-weight: 600; cursor: pointer;
+    }
+    .day-tab.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+
+    .btn-ghost {
+      width: 100%; padding: 9px; margin-top: 10px;
+      border: 1px dashed var(--accent); border-radius: 10px;
+      background: #FBF7F2; color: var(--accent);
+      font-size: 13px; font-weight: 700; cursor: pointer;
+    }
+
+    .cart-list { margin-top: 8px; }
+    .cart-row {
+      display: flex; justify-content: space-between; align-items: flex-start; gap: 8px;
+      padding: 9px 10px; border: 1px solid var(--border); border-radius: 10px;
+      background: #FAF6F0; margin-bottom: 6px; font-size: 12.5px; line-height: 1.45;
+    }
+    .btn-remove {
+      border: none; background: #F5E3E3; color: #9E1B1B;
+      border-radius: 7px; padding: 4px 8px; font-size: 11px; font-weight: 700; cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .summary-box {
+      background: #F3ECE2; border-radius: 10px;
+      padding: 12px; font-size: 13px; line-height: 1.65;
+    }
+    .discount-text { color: var(--success); font-weight: 700; }
+    .total-text { font-size: 19px; font-weight: 700; color: var(--primary); margin-top: 4px; }
+
+    .btn-primary {
+      width: 100%; padding: 14px;
+      background: var(--primary); color: #fff;
+      border: none; border-radius: 12px;
+      font-size: 15px; font-weight: 700; cursor: pointer;
+      margin-top: 10px;
+    }
+    .btn-primary:disabled { background: #A8A098; cursor: not-allowed; }
+    .btn-secondary {
+      width: 100%; padding: 11px;
+      background: #fff; color: var(--primary);
+      border: 1px solid var(--border); border-radius: 12px;
+      font-size: 14px; font-weight: 600; cursor: pointer;
+      margin-top: 8px;
+    }
+
+    .qr-wrap { text-align: center; margin: 12px 0; }
+    .qr-img {
+      max-width: 240px; width: 100%; border-radius: 12px;
+      border: 1px solid var(--border); background: #fff; padding: 8px;
+    }
+    .copy-row {
+      display: flex; align-items: center; justify-content: space-between;
+      background: #F3ECE2; padding: 10px 12px; border-radius: 10px;
+      margin-bottom: 10px;
+    }
+    .copy-btn {
+      padding: 6px 12px; border-radius: 8px;
+      border: none; background: var(--accent); color: #fff;
+      font-size: 12px; font-weight: 600; cursor: pointer;
+    }
+    .slip-preview {
+      width: 100%; max-height: 260px; object-fit: contain;
+      border-radius: 10px; border: 1px solid var(--border);
+      margin-top: 10px; background: #FAF6F0;
+    }
+    .history-item {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      margin-bottom: 10px;
+      background: #FAF6F0;
+      font-size: 13px;
+      line-height: 1.55;
+    }
+    .status-badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 12px;
+      font-size: 11px;
+      font-weight: 700;
+      background: #EFE7DC;
+      color: var(--accent);
+    }
+    .hidden { display: none; }
+    .badge-step {
+      display: inline-block; font-size: 11px; font-weight: 700;
+      background: #EFE7DC; color: var(--accent);
+      padding: 3px 8px; border-radius: 12px; margin-bottom: 6px;
+    }
+
+    .toast-backdrop {
+      position: fixed; inset: 0;
+      background: rgba(0,0,0,0.45);
+      display: flex; align-items: center; justify-content: center;
+      padding: 20px; z-index: 9999;
+    }
+    .toast-backdrop.hidden { display: none; }
+    .toast-box {
+      width: 100%; max-width: 340px;
+      background: #fff; color: var(--primary);
+      border-radius: 16px; padding: 18px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+      text-align: center;
+    }
+    .toast-title { font-size: 16px; font-weight: 700; margin-bottom: 8px; }
+    .toast-msg { font-size: 13px; line-height: 1.55; color: #4A3F35; white-space: pre-line; }
+    .toast-btn {
+      margin-top: 14px; width: 100%; padding: 11px;
+      border: none; border-radius: 10px;
+      background: var(--primary); color: #fff;
+      font-size: 14px; font-weight: 700; cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <h1>Playground Coffee & Co</h1>
+    <div class="sub" id="userGreeting">กำลังโหลดเมนู...</div>
+    <button type="button" class="btn-history-toggle" onclick="openHistory()">ประวัติการสั่งซื้อของฉัน</button>
+  </div>
+
+  <!-- ================= STEP 1 ================= -->
+  <div id="step1">
+    <div class="card">
+      <span class="badge-step">ขั้นตอน 1 / 2</span>
+      <div class="tabs">
+        <button class="tab active" onclick="setOrderType('Daily', this)">เลือกวัน<br><small>ราคาปกติ</small></button>
+        <button class="tab" onclick="setOrderType('Weekly', this)">รายสัปดาห์<br><small>5 วัน+ ลด 3%</small></button>
+        <button class="tab" onclick="setOrderType('Monthly', this)">รายเดือน<br><small>ลด 5%</small></button>
+      </div>
+
+      <div id="dailySection">
+        <label>เลือกวันที่ต้องการสั่ง / รับกาแฟ</label>
+        <input type="date" id="dailyDate" onchange="onDailyDateChange()">
+        <div id="dailyDateLabel" style="font-size:13px; color:#6F4E37; font-weight:600; margin-top:6px;"></div>
+      </div>
+
+      <div id="multiDaySection" class="hidden">
+        <div id="monthlyWeeksWrap" class="hidden">
+          <label>จำนวนสัปดาห์ในเดือนนี้</label>
+          <select id="monthlyWeeks" onchange="updateSummary()">
+            <option value="2">2 สัปดาห์</option>
+            <option value="3">3 สัปดาห์</option>
+            <option value="4" selected>4 สัปดาห์ (เต็มเดือน)</option>
+          </select>
+        </div>
+
+        <label>แตะเลือกวันที่ต้องการรับ (จ.–อา.)</label>
+        <div class="days-grid" id="daysGrid"></div>
+
+        <div id="dayTabsWrap" class="hidden">
+          <label>ตั้งค่าเมนูแยกตามวัน (แตะสลับวันด้านล่าง)</label>
+          <div class="day-tabs" id="dayTabs"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" id="menuEditorCard">
+      <label id="editingDayLabel" style="margin-top:0; font-size:14px;">เลือกเมนูเครื่องดื่ม</label>
+      <select id="menuSelect" onchange="onMenuChange()"></select>
+
+      <div id="beanWrap">
+        <label>เลือกเมล็ดกาแฟ</label>
+        <select id="beanSelect"></select>
+      </div>
+
+      <label>ระดับความหวาน</label>
+      <select id="sweetnessSelect">
+        <option value="ไม่หวาน (0%)">ไม่หวาน (0%)</option>
+        <option value="หวานน้อย (25%)">หวานน้อย (25%)</option>
+        <option value="หวานปานกลาง (50%)" selected>หวานปานกลาง (50%)</option>
+        <option value="หวานปกติ (100%)">หวานปกติ (100%)</option>
+      </select>
+
+      <label>จำนวนแก้ว</label>
+      <input type="number" id="qtyInput" value="1" min="1">
+
+      <button type="button" class="btn-ghost" onclick="addItemToCart()">+ เพิ่มรายการนี้ลงตะกร้า (สั่งได้หลายเมนู)</button>
+
+      <div id="cartSection" class="hidden" style="margin-top:12px;">
+        <label style="margin-top:0;">รายการในตะกร้า (<span id="cartCount">0</span> รายการ)</label>
+        <div id="cartList" class="cart-list"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <label style="margin-top:0;">หมายเหตุเพิ่มเติม</label>
+      <textarea id="noteInput" rows="2" placeholder="เช่น แยกน้ำแข็ง, รับช่วง 10:00 น."></textarea>
+
+      <div class="summary-box" id="summaryBox" style="margin-top:12px;">กำลังโหลดข้อมูล...</div>
+      <button class="btn-primary" id="toPaymentBtn" onclick="goToPayment()">ยืนยันการสั่งกาแฟ → ชำระเงิน</button>
+    </div>
+  </div>
+
+  <!-- ================= STEP 2 ================= -->
+  <div id="step2" class="hidden">
+    <div class="card">
+      <span class="badge-step">ขั้นตอน 2 / 2 • ชำระเงิน</span>
+      <div class="summary-box" id="paymentSummaryBox"></div>
+
+      <div class="copy-row" style="margin-top:12px;">
+        <div>
+          <div style="font-size:12px; color:#7A6A58;">ยอดสุทธิที่ต้องโอน</div>
+          <div class="total-text" id="payAmountText">0 บาท</div>
+        </div>
+        <button type="button" class="copy-btn" onclick="copyAmount()">คัดลอกยอดเงิน</button>
+      </div>
+
+      <div class="qr-wrap">
+        <div style="font-size:13px; font-weight:600; margin-bottom:6px;">สแกน QR Code PromptPay</div>
+        <img id="qrImage" class="qr-img" src="" alt="PromptPay QR Code">
+        <div style="font-size:12px; color:#7A6A58; margin-top:4px;">Playground Coffee & Co</div>
+      </div>
+
+      <label>แนบสลิปโอนเงิน *</label>
+      <input type="file" id="slipInput" accept="image/*" onchange="previewSlip(event)">
+      <img id="slipPreview" class="slip-preview hidden" alt="ตัวอย่างสลิป">
+
+      <button class="btn-primary" id="submitFinalBtn" onclick="submitFinalOrder()">ส่งสลิปและยืนยันออเดอร์</button>
+      <button class="btn-secondary" onclick="backToStep1()">← กลับไปแก้ไขเมนู</button>
+    </div>
+  </div>
+
+  <!-- ================= HISTORY ================= -->
+  <div id="historySection" class="hidden">
+    <div class="card">
+      <span class="badge-step">ประวัติการสั่งซื้อของฉัน</span>
+      <div id="historyList" style="margin-top:10px;">กำลังโหลดประวัติ...</div>
+      <button type="button" class="btn-secondary" onclick="closeHistory()">← กลับไปหน้าสั่งกาแฟ</button>
+    </div>
+  </div>
+
+  <!-- ================= MODAL ================= -->
+  <div id="appModal" class="toast-backdrop hidden">
+    <div class="toast-box">
+      <div id="appModalTitle" class="toast-title">แจ้งเตือน</div>
+      <div id="appModalMsg" class="toast-msg"></div>
+      <button type="button" class="toast-btn" id="appModalOkBtn" onclick="closeAppModal()">ตกลง</button>
+    </div>
+  </div>
+
+  <script>
+    // ใส่ Web App URL (/exec) ล่าสุดของ Google Apps Script ที่นี่
+    const API_URL = 'https://script.google.com/macros/s/AKfycbxa4M7lhiKMdRIazsHlmEuopjb7znb2m-f_ExK8LkiqqxzcRg6OlPdUuboE33cfJMfnhA/exec';
+    const LIFF_ID = '2013454149-G8bDJ2Ax';
+    const LIFF_URL = `https://liff.line.me/${LIFF_ID}`;
+    const DAYS = ['จ.', 'อ.', 'พ.', 'พฤ.', 'ศ.', 'ส.', 'อา.'];
+
+    let orderType = 'Daily';
+    let menus = [];
+    let beans = [];
+    let qrCodeUrl = '';
+    let lineProfile = { userId: 'GUEST', displayName: 'ลูกค้า', locked: false };
+
+    let selectedWeekDays = [];
+    let activeDayKey = 'DAILY';
+    let cartByDay = { DAILY: [] };
+
+    let slipBase64 = '';
+    let slipMimeType = '';
+    let latestCalc = { subtotal: 0, discount: 0, totalPrice: 0, rate: 0, selectedDaysText: '', itemsSummary: '' };
+    let modalOnClose = null;
+
+    function showAppModal(title, message, onClose) {
+      document.getElementById('appModalTitle').innerText = title || 'แจ้งเตือน';
+      document.getElementById('appModalMsg').innerText = message || '';
+      modalOnClose = typeof onClose === 'function' ? onClose : null;
+      document.getElementById('appModal').classList.remove('hidden');
+    }
+
+    function closeAppModal() {
+      document.getElementById('appModal').classList.add('hidden');
+      if (modalOnClose) {
+        const fn = modalOnClose;
+        modalOnClose = null;
+        fn();
+      }
+    }
+
+    function isCoffeeMenu(menu) {
+      if (!menu) return false;
+      return String(menu.category || '').toLowerCase() !== 'non-coffee';
+    }
+
+    function formatPrettyDate(iso) {
+      if (!iso) return 'ยังไม่เลือกวัน';
+      const [y, m, d] = iso.split('-').map(Number);
+      const dateObj = new Date(y, m - 1, d);
+      const weekdays = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+      const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+      return `${weekdays[dateObj.getDay()]}, ${d} ${months[m - 1]} ${y}`;
+    }
+
+    async function apiGet(params) {
+      const url = new URL(API_URL);
+      Object.entries(params).forEach(([k, v]) => url.searchParams.set(k, v));
+      const res = await fetch(url.toString(), { method: 'GET' });
+      return res.json();
+    }
+
+    async function apiPost(body) {
+      // ใช้ text/plain เพื่อหลีกเลี่ยง CORS preflight ซับซ้อนกับ Apps Script
+      const res = await fetch(API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(body)
+      });
+      return res.json();
+    }
+
+    window.onload = async function() {
+      const today = new Date();
+      const iso = `${today.getFullYear()}-${String(today.getMonth()+1).padStart(2,'0')}-${String(today.getDate()).padStart(2,'0')}`;
+      const dailyInput = document.getElementById('dailyDate');
+      dailyInput.value = iso;
+      dailyInput.min = iso;
+      renderDaysGrid();
+
+      const greetingEl = document.getElementById('userGreeting');
+
+      // 1. โหลดเมนูและ QR จาก Apps Script API
+      try {
+        const initRes = await apiGet({ action: 'init' });
+        if (initRes && initRes.ok) initData(initRes.data);
+      } catch (e) {
+        console.log('Init API error:', e);
+      }
+
+      // 2. ยืนยันตัวตนผ่าน LIFF บน origin ของ GitHub Pages โดยตรง
+      try {
+        if (window.liff && LIFF_ID) {
+          await liff.init({ liffId: LIFF_ID });
+          if (!liff.isLoggedIn()) {
+            greetingEl.innerHTML =
+              `ยังไม่ได้ล็อกอิน LINE • <a href="${LIFF_URL}" target="_top" style="color:#6F4E37;font-weight:700;">เปิดผ่าน LIFF</a>`;
+            return;
+          }
+          const ctx = liff.getContext();
+          const idToken = liff.getDecodedIDToken();
+          let userId = (ctx && ctx.userId) ? ctx.userId : 'GUEST';
+          let displayName = (idToken && idToken.name) ? idToken.name : '';
+
+          try {
+            const p = await liff.getProfile();
+            if (p.userId) userId = p.userId;
+            if (p.displayName) displayName = p.displayName;
+          } catch (profileErr) {
+            console.log('getProfile fallback:', profileErr);
+          }
+
+          lineProfile = {
+            userId,
+            displayName: displayName || 'ลูกค้า',
+            locked: userId !== 'GUEST'
+          };
+          greetingEl.innerText = `บัญชี LINE: ${lineProfile.displayName}`;
+        }
+      } catch (e) {
+        console.log('LIFF error:', e);
+        greetingEl.innerHTML =
+          `ตรวจสอบบัญชีไม่สำเร็จ • <a href="${LIFF_URL}" target="_top" style="color:#6F4E37;font-weight:700;">เปิดลิงก์ LIFF</a>`;
+      }
+    };
+
+    function initData(data) {
+      menus = data.menus || [];
+      beans = data.beans || [];
+      qrCodeUrl = data.qrCodeUrl || '';
+      document.getElementById('qrImage').src = qrCodeUrl;
+
+      document.getElementById('menuSelect').innerHTML = menus.map((m, i) =>
+        `<option value="${i}">${m.name} (${m.price} บ.)</option>`
+      ).join('');
+
+      document.getElementById('beanSelect').innerHTML = beans.map((b, i) =>
+        `<option value="${i}">${b.name}${b.addPrice > 0 ? ' (+' + b.addPrice + ' บ.)' : ' (+0 บ.)'}</option>`
+      ).join('');
+
+      onMenuChange();
+      renderCart();
+      updateSummary();
+    }
+
+    function renderDaysGrid() {
+      document.getElementById('daysGrid').innerHTML = DAYS.map(d =>
+        `<div class="day-btn" data-day="${d}" onclick="toggleDay('${d}')">${d}</div>`
+      ).join('');
+    }
+
+    function onDailyDateChange() { updateSummary(); }
+
+    function toggleDay(day) {
+      const idx = selectedWeekDays.indexOf(day);
+      if (idx >= 0) {
+        selectedWeekDays.splice(idx, 1);
+      } else {
+        selectedWeekDays.push(day);
+        if (!cartByDay[day]) cartByDay[day] = [];
+      }
+      selectedWeekDays.sort((a, b) => DAYS.indexOf(a) - DAYS.indexOf(b));
+
+      document.querySelectorAll('.day-btn').forEach(btn => {
+        btn.classList.toggle('selected', selectedWeekDays.includes(btn.dataset.day));
+      });
+
+      if (selectedWeekDays.length > 0) {
+        if (!selectedWeekDays.includes(activeDayKey)) activeDayKey = selectedWeekDays[0];
+        document.getElementById('dayTabsWrap').classList.remove('hidden');
+        renderDayTabs();
+      } else {
+        document.getElementById('dayTabsWrap').classList.add('hidden');
+      }
+      updateEditingLabel();
+      renderCart();
+      updateSummary();
+    }
+
+    function renderDayTabs() {
+      document.getElementById('dayTabs').innerHTML = selectedWeekDays.map(d =>
+        `<button type="button" class="day-tab ${d === activeDayKey ? 'active' : ''}" onclick="switchDayTab('${d}')">วัน${d}</button>`
+      ).join('');
+    }
+
+    function switchDayTab(day) {
+      activeDayKey = day;
+      renderDayTabs();
+      updateEditingLabel();
+      renderCart();
+    }
+
+    function setOrderType(type, btn) {
+      orderType = type;
+      document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+      btn.classList.add('active');
+
+      document.getElementById('dailySection').classList.toggle('hidden', type !== 'Daily');
+      document.getElementById('multiDaySection').classList.toggle('hidden', type === 'Daily');
+      document.getElementById('monthlyWeeksWrap').classList.toggle('hidden', type !== 'Monthly');
+
+      if (type === 'Daily') {
+        activeDayKey = 'DAILY';
+        if (!cartByDay['DAILY']) cartByDay['DAILY'] = [];
+      } else {
+        if (selectedWeekDays.length > 0) {
+          activeDayKey = selectedWeekDays[0];
+          document.getElementById('dayTabsWrap').classList.remove('hidden');
+          renderDayTabs();
+        } else {
+          document.getElementById('dayTabsWrap').classList.add('hidden');
+        }
+      }
+      updateEditingLabel();
+      renderCart();
+      updateSummary();
+    }
+
+    function updateEditingLabel() {
+      document.getElementById('editingDayLabel').innerText =
+        (orderType === 'Daily')
+          ? 'เลือกเมนูเครื่องดื่ม (เพิ่มได้หลายเมนู)'
+          : (selectedWeekDays.length ? `เลือกเมนูสำหรับวัน${activeDayKey} (เพิ่มได้หลายเมนู)` : 'แตะเลือกวันด้านบนก่อนเพิ่มเมนู');
+    }
+
+    function onMenuChange() {
+      const menuIndex = parseInt(document.getElementById('menuSelect').value) || 0;
+      const m = menus[menuIndex];
+      document.getElementById('beanWrap').classList.toggle('hidden', !isCoffeeMenu(m));
+    }
+
+    function addItemToCart() {
+      if (orderType !== 'Daily' && selectedWeekDays.length === 0) {
+        showAppModal('แจ้งเตือน', 'กรุณาเลือกวันรับก่อนเพิ่มเมนูครับ');
+        return;
+      }
+      const key = (orderType === 'Daily') ? 'DAILY' : activeDayKey;
+      if (!cartByDay[key]) cartByDay[key] = [];
+
+      const menuIndex = parseInt(document.getElementById('menuSelect').value) || 0;
+      const beanIndex = parseInt(document.getElementById('beanSelect').value) || 0;
+      const sweetness = document.getElementById('sweetnessSelect').value;
+      const qty = Math.max(1, parseInt(document.getElementById('qtyInput').value) || 1);
+
+      cartByDay[key].push({ menuIndex, beanIndex, sweetness, qty });
+      renderCart();
+      updateSummary();
+    }
+
+    function removeItemFromCart(key, idx) {
+      if (!cartByDay[key]) return;
+      cartByDay[key].splice(idx, 1);
+      renderCart();
+      updateSummary();
+    }
+
+    function getItemUnitPrice(item) {
+      const m = menus[item.menuIndex] || menus[0];
+      const b = beans[item.beanIndex] || beans[0];
+      const addPrice = isCoffeeMenu(m) ? b.addPrice : 0;
+      return m.price + addPrice;
+    }
+
+    function formatCartItemText(item) {
+      const m = menus[item.menuIndex] || menus[0];
+      const b = beans[item.beanIndex] || beans[0];
+      const beanPart = isCoffeeMenu(m) ? ` | เมล็ด: ${b.name}` : '';
+      return `${m.name}${beanPart} | ${item.sweetness} | x${item.qty}`;
+    }
+
+    function renderCart() {
+      const key = (orderType === 'Daily') ? 'DAILY' : activeDayKey;
+      const list = cartByDay[key] || [];
+      const wrap = document.getElementById('cartSection');
+      const listEl = document.getElementById('cartList');
+      const countEl = document.getElementById('cartCount');
+
+      if (!list.length) {
+        wrap.classList.add('hidden');
+        listEl.innerHTML = '';
+        countEl.innerText = '0';
+        return;
+      }
+
+      wrap.classList.remove('hidden');
+      countEl.innerText = String(list.length);
+      listEl.innerHTML = list.map((item, idx) => {
+        const lineTotal = getItemUnitPrice(item) * item.qty;
+        return `
+          <div class="cart-row">
+            <div>${formatCartItemText(item)} <b>(${lineTotal.toLocaleString()} บ.)</b></div>
+            <button type="button" class="btn-remove" onclick="removeItemFromCart('${key}', ${idx})">ลบ</button>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function updateSummary() {
+      if (!menus.length || !beans.length) return;
+
+      let subtotal = 0;
+      let rate = 0;
+      let lines = [];
+      let selectedDaysText = '';
+
+      if (orderType === 'Daily') {
+        const rawDate = document.getElementById('dailyDate').value;
+        const dVal = rawDate ? formatPrettyDate(rawDate) : 'ยังไม่เลือกวัน';
+        document.getElementById('dailyDateLabel').innerText = rawDate ? `วันที่เลือก: ${dVal}` : '';
+        selectedDaysText = dVal;
+
+        const items = cartByDay['DAILY'] || [];
+        items.forEach(item => {
+          const lineTotal = getItemUnitPrice(item) * item.qty;
+          subtotal += lineTotal;
+          lines.push(`${formatCartItemText(item)} (${lineTotal.toLocaleString()} บ.)`);
+        });
+      } else {
+        const weeks = (orderType === 'Monthly') ? (parseInt(document.getElementById('monthlyWeeks').value) || 4) : 1;
+        selectedDaysText = selectedWeekDays.length
+          ? (orderType === 'Monthly' ? `${selectedWeekDays.join(', ')} × ${weeks} สัปดาห์ (${selectedWeekDays.length * weeks} วัน)` : selectedWeekDays.join(', '))
+          : 'ยังไม่เลือกวัน';
+
+        selectedWeekDays.forEach(d => {
+          const items = cartByDay[d] || [];
+          items.forEach(item => {
+            const perDay = getItemUnitPrice(item) * item.qty;
+            const lineTotal = perDay * weeks;
+            subtotal += lineTotal;
+            const prefix = (orderType === 'Monthly') ? `ทุกวัน${d} (${weeks} รอบ): ` : `วัน${d}: `;
+            lines.push(`${prefix}${formatCartItemText(item)} (${lineTotal.toLocaleString()} บ.)`);
+          });
+        });
+
+        if (orderType === 'Weekly' && selectedWeekDays.length >= 5) rate = 0.03;
+        if (orderType === 'Monthly' && selectedWeekDays.length > 0) rate = 0.05;
+      }
+
+      const discount = Math.round(subtotal * rate);
+      const totalPrice = subtotal - discount;
+      const itemsSummary = lines.join('\n');
+
+      latestCalc = { subtotal, discount, totalPrice, rate, selectedDaysText, itemsSummary };
+
+      let html = `<b>วันรับ:</b> ${selectedDaysText}<br>`;
+      html += lines.length ? lines.map(l => `• ${l}`).join('<br>') + '<br>' : 'กรุณาเพิ่มเมนูลงตะกร้าอย่างน้อย 1 รายการ<br>';
+      html += `รวมก่อนลด: ${subtotal.toLocaleString()} บาท<br>`;
+      if (rate > 0) {
+        html += `<span class="discount-text">ส่วนลด ${rate * 100}%: -${discount.toLocaleString()} บาท</span><br>`;
+      }
+      html += `<div class="total-text">ยอดสุทธิ: ${totalPrice.toLocaleString()} บาท</div>`;
+
+      document.getElementById('summaryBox').innerHTML = html;
+    }
+
+    function goToPayment() {
+      if (orderType === 'Daily' && !document.getElementById('dailyDate').value) {
+        showAppModal('แจ้งเตือน', 'กรุณาเลือกวันที่ต้องการรับก่อนครับ');
+        return;
+      }
+      if (orderType !== 'Daily' && selectedWeekDays.length === 0) {
+        showAppModal('แจ้งเตือน', 'กรุณาเลือกอย่างน้อย 1 วันก่อนครับ');
+        return;
+      }
+      if (!latestCalc.itemsSummary || latestCalc.totalPrice <= 0) {
+        showAppModal('แจ้งเตือน', 'กรุณากด "+ เพิ่มรายการนี้ลงตะกร้า" อย่างน้อย 1 เมนูก่อนครับ');
+        return;
+      }
+      document.getElementById('paymentSummaryBox').innerHTML = document.getElementById('summaryBox').innerHTML;
+      document.getElementById('payAmountText').innerText = `${latestCalc.totalPrice.toLocaleString()} บาท`;
+      document.getElementById('step1').classList.add('hidden');
+      document.getElementById('step2').classList.remove('hidden');
+      window.scrollTo(0, 0);
+    }
+
+    function backToStep1() {
+      document.getElementById('step2').classList.add('hidden');
+      document.getElementById('step1').classList.remove('hidden');
+      window.scrollTo(0, 0);
+    }
+
+    function copyAmount() {
+      navigator.clipboard.writeText(String(latestCalc.totalPrice)).then(() => {
+        showAppModal('คัดลอกแล้ว', `คัดลอกยอดเงิน ${latestCalc.totalPrice.toLocaleString()} บาท แล้วครับ`);
+      });
+    }
+
+    function previewSlip(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      slipMimeType = file.type;
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        const result = e.target.result;
+        slipBase64 = result.split(',')[1];
+        const img = document.getElementById('slipPreview');
+        img.src = result;
+        img.classList.remove('hidden');
+      };
+      reader.readAsDataURL(file);
+    }
+
+    async function submitFinalOrder() {
+      if (!slipBase64) {
+        showAppModal('แนบสลิป', 'กรุณาแนบสลิปโอนเงินก่อนกดยืนยันครับ');
+        return;
+      }
+      const btn = document.getElementById('submitFinalBtn');
+      btn.disabled = true;
+      btn.innerText = 'กำลังบันทึกออเดอร์และอัปโหลดสลิป...';
+
+      if (window.liff && liff.isLoggedIn()) {
+        try {
+          const p = await liff.getProfile();
+          if (p.userId) lineProfile.userId = p.userId;
+          if (p.displayName) lineProfile.displayName = p.displayName;
+        } catch (e) {}
+      }
+
+      const payload = {
+        lineUserId: lineProfile.userId,
+        customerName: lineProfile.displayName,
+        orderType,
+        selectedDays: latestCalc.selectedDaysText,
+        itemsSummary: latestCalc.itemsSummary,
+        subtotal: latestCalc.subtotal,
+        discount: latestCalc.discount,
+        totalPrice: latestCalc.totalPrice,
+        note: document.getElementById('noteInput').value.trim(),
+        slipBase64,
+        slipMimeType
+      };
+
+      try {
+        const data = await apiPost({ action: 'submitOrder', order: payload });
+        btn.disabled = false;
+        btn.innerText = 'ส่งสลิปและยืนยันออเดอร์';
+        if (!data || !data.ok) {
+          showAppModal('ส่งออเดอร์ไม่สำเร็จ', 'เกิดข้อผิดพลาดชั่วคราว กรุณาลองใหม่อีกครั้งครับ');
+          return;
+        }
+        const res = data.result;
+        cartByDay = { DAILY: [] };
+        selectedWeekDays = [];
+        renderCart();
+        updateSummary();
+        showAppModal(
+          'ส่งออเดอร์เรียบร้อย',
+          `รหัสออเดอร์: ${res.orderId}\nยอดสุทธิ: ${Number(res.totalPrice).toLocaleString()} บาท\nทางร้านกำลังตรวจสอบสลิปครับ`,
+          () => { if (window.liff && liff.isInClient()) liff.closeWindow(); }
+        );
+      } catch (err) {
+        showAppModal('ส่งออเดอร์ไม่สำเร็จ', 'เกิดข้อผิดพลาดชั่วคราว กรุณาลองใหม่อีกครั้งครับ');
+        btn.disabled = false;
+        btn.innerText = 'ส่งสลิปและยืนยันออเดอร์';
+      }
+    }
+
+    async function openHistory() {
+      document.getElementById('step1').classList.add('hidden');
+      document.getElementById('step2').classList.add('hidden');
+      document.getElementById('historySection').classList.remove('hidden');
+
+      const listEl = document.getElementById('historyList');
+      if (!lineProfile.userId || lineProfile.userId === 'GUEST') {
+        listEl.innerHTML = '<div style="text-align:center; color:#7A6A58; padding:16px 0;">กรุณาเปิดผ่านแอป LINE เพื่อดูประวัติการสั่งซื้อครับ</div>';
+        return;
+      }
+
+      listEl.innerHTML = '<div style="text-align:center; color:#7A6A58; padding:16px 0;">กำลังโหลดประวัติ...</div>';
+      try {
+        const data = await apiGet({ action: 'history', userId: lineProfile.userId });
+        renderHistory((data && data.orders) || []);
+      } catch (err) {
+        listEl.innerHTML = '<div style="color:#b00020; padding:12px 0;">โหลดข้อมูลไม่สำเร็จครับ</div>';
+      }
+    }
+
+    function renderHistory(orders) {
+      const listEl = document.getElementById('historyList');
+      if (!orders || orders.length === 0) {
+        listEl.innerHTML = '<div style="text-align:center; color:#7A6A58; padding:16px 0;">ยังไม่มีประวัติการสั่งซื้อครับ</div>';
+        return;
+      }
+
+      const typeLabel = { Daily: 'รายวัน', Weekly: 'รายสัปดาห์', Monthly: 'รายเดือน' };
+      listEl.innerHTML = orders.map(o => `
+        <div class="history-item">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
+            <b>${o.orderId}</b>
+            <span class="status-badge">${o.status}</span>
+          </div>
+          <div style="font-size:12px; color:#7A6A58;">สั่งเมื่อ: ${o.orderDate}</div>
+          <div><b>ประเภท:</b> ${typeLabel[o.orderType] || o.orderType}</div>
+          <div><b>วันรับ:</b> ${o.selectedDays}</div>
+          <div style="white-space:pre-line; margin:4px 0;">${o.itemsSummary}</div>
+          <div style="font-weight:700; color:#2B2118;">ยอดสุทธิ: ${Number(o.totalPrice).toLocaleString()} บาท</div>
+        </div>
+      `).join('');
+    }
+
+    function closeHistory() {
+      document.getElementById('historySection').classList.add('hidden');
+      document.getElementById('step1').classList.remove('hidden');
+      window.scrollTo(0, 0);
+    }
+  </script>
+</body>
+</html>
