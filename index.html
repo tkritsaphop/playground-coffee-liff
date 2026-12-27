@@ -288,11 +288,51 @@
       margin-top: 14px;
       padding: 14px;
       border-radius: 14px;
-      border: 1px solid var(--line);
+      border: 1px solid #d9cbb9;
       background: #fcfaf7;
     }
-    .qr-box { text-align: center; margin: 10px 0; }
-    .qr-box img { max-width: 220px; border-radius: 12px; border: 1px solid var(--line); }
+    .pay-summary {
+      background: #fff;
+      border: 1px solid var(--line);
+      border-radius: 11px;
+      padding: 10px 12px;
+      margin: 8px 0 12px;
+      font-size: 13px;
+      line-height: 1.5;
+      white-space: pre-line;
+    }
+    .qr-box { text-align: center; margin: 10px 0 12px; }
+    .qr-box img {
+      max-width: 240px;
+      width: 100%;
+      border-radius: 12px;
+      border: 1px solid var(--line);
+      background: #fff;
+      padding: 6px;
+    }
+    .btn-download {
+      display: inline-block;
+      margin-top: 8px;
+      padding: 9px 14px;
+      border-radius: 10px;
+      background: #f3ece4;
+      color: var(--accent);
+      border: 1px solid #d9cbb9;
+      font-size: 13px;
+      font-weight: 700;
+      text-decoration: none;
+    }
+    .slip-preview {
+      display: none;
+      margin-top: 8px;
+      text-align: center;
+    }
+    .slip-preview img {
+      max-width: 180px;
+      max-height: 220px;
+      border-radius: 10px;
+      border: 1px solid var(--line);
+    }
     .btn-submit {
       width: 100%;
       margin-top: 14px;
@@ -310,12 +350,16 @@
       margin-top: 10px;
       border: 0;
       border-radius: 12px;
-      padding: 12px;
+      padding: 13px;
       font-size: 15px;
       font-weight: 800;
-      background: var(--accent);
+      background: var(--ok);
       color: #fff;
       cursor: pointer;
+    }
+    .btn-slip:disabled {
+      background: #b9b2aa;
+      cursor: not-allowed;
     }
     .btn-exit {
       display: none;
@@ -462,20 +506,32 @@
         <div class="promo-note" id="promoNote"></div>
       </div>
 
-      <button class="btn-submit" type="button" id="submitBtn" onclick="submitOrder()">ยืนยันออเดอร์ + ชำระเงิน</button>
+      <button class="btn-submit" type="button" id="submitBtn" onclick="openPaymentStep()">ยืนยันออเดอร์ + ชำระเงิน</button>
 
+      <!-- ขั้นตอนชำระเงิน: สรุปยอด + QR Code + ปุ่มดาวน์โหลด + แนบสลิปเพื่อยืนยันออเดอร์ -->
       <div class="payment-box" id="paymentBox">
-        <div style="font-weight:800; font-size:15px;">💳 ชำระเงินและแนบสลิป</div>
-        <div class="muted" id="createdOrderInfo" style="margin-top:4px;"></div>
+        <div style="font-weight:800; font-size:16px;">💳 สรุปยอดและชำระเงิน</div>
+        <div class="pay-summary" id="paymentSummaryText"></div>
 
-        <div class="qr-box" id="qrBox" style="display:none;">
-          <div class="muted" style="margin-bottom:6px;">📱 สแกน QR Code โอนเงิน</div>
-          <img id="qrImg" alt="QR Code" />
+        <div class="qr-box">
+          <div class="muted" style="margin-bottom:6px;">📱 สแกน QR Code เพื่อโอนเงิน</div>
+          <img id="qrImg" alt="QR Code ร้าน Playground Coffee & Co" />
+          <div>
+            <a id="downloadQrBtn" class="btn-download" target="_blank" rel="noopener" download="Playground_Coffee_QR.png">
+              ⬇️ ดาวน์โหลด QR Code
+            </a>
+          </div>
         </div>
 
-        <label for="slipInput">🧾 แนบสลิปโอนเงิน</label>
-        <input type="file" id="slipInput" accept="image/*" />
-        <button class="btn-slip" type="button" id="uploadSlipBtn" onclick="uploadSlipForOrder()">📤 ส่งสลิปโอนเงิน</button>
+        <label for="slipInput">🧾 แนบรูปสลิปโอนเงิน (เพื่อยืนยันการสั่งออเดอร์)</label>
+        <input type="file" id="slipInput" accept="image/*" onchange="handleSlipSelected()" />
+        <div class="slip-preview" id="slipPreviewBox">
+          <img id="slipPreviewImg" alt="ตัวอย่างสลิป" />
+        </div>
+
+        <button class="btn-slip" type="button" id="confirmOrderBtn" onclick="confirmOrderWithSlip()" disabled>
+          ✅ แนบสลิปแล้ว · ยืนยันการสั่งออเดอร์
+        </button>
         <button class="btn-exit" type="button" id="exitMenuBtn" onclick="exitMenuApp()">🚪 ออกจากเมนู</button>
       </div>
     </div>
@@ -492,6 +548,9 @@
   <script>
     const LIFF_ID = '2013454149-G8bDJ2Ax';
     const API_URL = 'https://script.google.com/macros/s/AKfycbxa4M7lhiKMdRIazsHlmEuopjb7znb2m-f_ExK8LkiqqxzcRg6OlPdUuboE33cfJMfnhA/exec';
+    const SHOP_QR_FILE_ID = '1EpQZ4X6CQWYJOPZQleiCdDScxolxCaQ9';
+    const SHOP_QR_VIEW_URL = `https://drive.google.com/uc?export=view&id=${SHOP_QR_FILE_ID}`;
+    const SHOP_QR_DOWNLOAD_URL = `https://drive.google.com/uc?export=download&id=${SHOP_QR_FILE_ID}`;
     const MONTHLY_MIN_CUPS = 20;
 
     let lineProfile = { userId: 'GUEST', displayName: '' };
@@ -502,7 +561,7 @@
     let selectedQty = 1;
     let selectedDays = [];
     let cart = [];
-    let lastSubmittedOrderId = '';
+    let pendingOrderPayload = null;
     let popupCallback = null;
 
     const nowInit = new Date();
@@ -989,7 +1048,8 @@
       });
     }
 
-    async function submitOrder() {
+    // ขั้นตอนที่ 1: กด "ยืนยันออเดอร์ + ชำระเงิน" -> สรุปยอด + โชว์ QR Code + ช่องแนบสลิป (ยังไม่บันทึกออเดอร์)
+    function openPaymentStep() {
       if (!cart.length) return showPopup('กรุณาเพิ่มเครื่องดื่มลงตะกร้าก่อนครับ');
 
       const allDatesSet = new Set(selectedDays);
@@ -1014,93 +1074,121 @@
         return `#${i + 1} ${x.menuEmoji} ${x.menuName} (${x.beanEmoji} ${x.beanName}, ${x.sweetness}) × ${x.qty} = ${x.lineTotal} บ. [วันรับ: ${dText}]`;
       }).join('\n');
 
-      const btn = document.getElementById('submitBtn');
+      pendingOrderPayload = {
+        lineUserId: lineProfile.userId,
+        customerName,
+        orderType,
+        selectedDays: allDates.join(', '),
+        itemsSummary,
+        totalCups,
+        subtotal,
+        discount,
+        totalPrice,
+        note
+      };
+
+      const summaryLines = [
+        `ชื่อผู้รับ: ${customerName}`,
+        `ประเภท: ${orderType} (${totalCups} แก้ว)`,
+        '',
+        itemsSummary,
+        '',
+        `ยอดรวม: ${subtotal.toLocaleString()} บาท`,
+        `ส่วนลด: -${discount.toLocaleString()} บาท`,
+        `ยอดสุทธิที่ต้องโอน: ${totalPrice.toLocaleString()} บาท`
+      ];
+      if (note) summaryLines.push(`หมายเหตุ: ${note}`);
+
+      document.getElementById('paymentSummaryText').textContent = summaryLines.join('\n');
+      document.getElementById('qrImg').src = SHOP_QR_VIEW_URL;
+      document.getElementById('downloadQrBtn').href = SHOP_QR_DOWNLOAD_URL;
+      document.getElementById('slipInput').value = '';
+      document.getElementById('slipPreviewBox').style.display = 'none';
+      document.getElementById('confirmOrderBtn').disabled = true;
+      document.getElementById('confirmOrderBtn').textContent = '✅ แนบสลิปแล้ว · ยืนยันการสั่งออเดอร์';
+      document.getElementById('exitMenuBtn').style.display = 'none';
+      document.getElementById('paymentBox').style.display = 'block';
+      document.getElementById('paymentBox').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    function handleSlipSelected() {
+      const file = document.getElementById('slipInput').files[0];
+      const btn = document.getElementById('confirmOrderBtn');
+      const previewBox = document.getElementById('slipPreviewBox');
+      const previewImg = document.getElementById('slipPreviewImg');
+
+      if (!file) {
+        btn.disabled = true;
+        previewBox.style.display = 'none';
+        return;
+      }
+
+      const reader = new FileReader();
+      reader.onload = () => {
+        previewImg.src = String(reader.result || '');
+        previewBox.style.display = 'block';
+      };
+      reader.readAsDataURL(file);
+      btn.disabled = false;
+    }
+
+    // ขั้นตอนที่ 2: แนบสลิปแล้วกดยืนยัน = บันทึกออเดอร์ + อัปโหลดสลิปพร้อมกันทีเดียว
+    async function confirmOrderWithSlip() {
+      if (!pendingOrderPayload) {
+        return showPopup('กรุณากด "ยืนยันออเดอร์ + ชำระเงิน" เพื่อสรุปยอดก่อนครับ');
+      }
+      const slipFile = document.getElementById('slipInput').files[0];
+      if (!slipFile) {
+        return showPopup('กรุณาแนบรูปสลิปโอนเงินเพื่อยืนยันการสั่งออเดอร์ครับ');
+      }
+
+      const btn = document.getElementById('confirmOrderBtn');
       btn.disabled = true;
-      btn.textContent = '⏳ กำลังยืนยันออเดอร์...';
+      btn.textContent = '⏳ กำลังยืนยันออเดอร์และส่งสลิป...';
 
       try {
+        const converted = await fileToBase64(slipFile);
+        const orderToSend = Object.assign({}, pendingOrderPayload, {
+          slipBase64: converted.base64,
+          slipMimeType: converted.mimeType
+        });
+
         const res = await fetch(API_URL, {
           method: 'POST',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
           body: JSON.stringify({
             action: 'submitOrder',
-            order: {
-              lineUserId: lineProfile.userId,
-              customerName,
-              orderType,
-              selectedDays: allDates.join(', '),
-              itemsSummary,
-              totalCups,
-              subtotal,
-              discount,
-              totalPrice,
-              note
-            }
+            order: orderToSend
           })
         });
         const json = await res.json();
         if (!json.ok) throw new Error(json.error || 'ส่งออเดอร์ไม่สำเร็จ');
 
-        lastSubmittedOrderId = json.result.orderId;
-        document.getElementById('createdOrderInfo').textContent =
-          `รหัสออเดอร์: ${lastSubmittedOrderId} · ยอดสุทธิ ${Number(totalPrice).toLocaleString()} บาท`;
-        document.getElementById('paymentBox').style.display = 'block';
-        document.getElementById('exitMenuBtn').style.display = 'none';
-        document.getElementById('slipInput').value = '';
-        document.getElementById('paymentBox').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-
-        showPopup(
-          `รหัส: ${lastSubmittedOrderId}\nยอดสุทธิ: ${Number(totalPrice).toLocaleString()} บาท\nกรุณาสแกน QR Code แล้วแนบสลิปโอนเงินด้านล่างครับ`,
-          'ยืนยันออเดอร์แล้ว'
-        );
+        const orderId = json.result && json.result.orderId ? json.result.orderId : '';
+        const finalPrice = Number((json.result && json.result.totalPrice) || pendingOrderPayload.totalPrice || 0);
 
         cart = [];
         selectedDays = [];
         editingCartIndex = null;
+        pendingOrderPayload = null;
         document.getElementById('noteInput').value = '';
+        document.getElementById('slipInput').value = '';
+        document.getElementById('slipPreviewBox').style.display = 'none';
         renderCart();
         renderSchedule();
         updateTotals();
+
+        btn.textContent = '✅ ยืนยันการสั่งออเดอร์เรียบร้อยแล้ว';
+        document.getElementById('exitMenuBtn').style.display = 'block';
+
+        showPopup(
+          `รหัสออเดอร์: ${orderId}\nยอดสุทธิ: ${finalPrice.toLocaleString()} บาท\nระบบได้รับออเดอร์และสลิปโอนเงินเรียบร้อยแล้วครับ`,
+          'สั่งออเดอร์สำเร็จ'
+        );
       } catch (err) {
         showPopup(err.message, 'เกิดข้อผิดพลาด');
-      } finally {
         btn.disabled = false;
-        btn.textContent = 'ยืนยันออเดอร์ + ชำระเงิน';
-      }
-    }
-
-    async function uploadSlipForOrder() {
-      if (!lastSubmittedOrderId) return showPopup('กรุณายืนยันออเดอร์ก่อนครับ');
-      const slipFile = document.getElementById('slipInput').files[0];
-      if (!slipFile) return showPopup('กรุณาเลือกรูปสลิปโอนเงินก่อนครับ');
-
-      const btn = document.getElementById('uploadSlipBtn');
-      btn.disabled = true;
-      btn.textContent = '⏳ กำลังอัปโหลดสลิป...';
-
-      try {
-        const converted = await fileToBase64(slipFile);
-        const res = await fetch(API_URL, {
-          method: 'POST',
-          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify({
-            action: 'uploadSlip',
-            orderId: lastSubmittedOrderId,
-            slipBase64: converted.base64,
-            slipMimeType: converted.mimeType
-          })
-        });
-        const json = await res.json();
-        if (!json.ok) throw new Error(json.error || 'อัปโหลดสลิปไม่สำเร็จ');
-
-        document.getElementById('slipInput').value = '';
-        document.getElementById('exitMenuBtn').style.display = 'block';
-        showPopup(`แนบสลิปเรียบร้อยแล้ว\nรหัสออเดอร์: ${lastSubmittedOrderId}`, 'ส่งสลิปสำเร็จ');
-      } catch (err) {
-        showPopup(err.message, 'ส่งสลิปไม่สำเร็จ');
-      } finally {
-        btn.disabled = false;
-        btn.textContent = '📤 ส่งสลิปโอนเงิน';
+        btn.textContent = '✅ แนบสลิปแล้ว · ยืนยันการสั่งออเดอร์';
       }
     }
 
@@ -1187,11 +1275,6 @@
           opt.textContent = `${resolveBeanEmoji(b)} ${b.name}${addText}`;
           beanSelect.appendChild(opt);
         });
-
-        if (data.qrCodeUrl) {
-          document.getElementById('qrImg').src = data.qrCodeUrl;
-          document.getElementById('qrBox').style.display = 'block';
-        }
       } catch (err) {
         document.getElementById('userGreeting').textContent = '⚠️ โหลดเมนูไม่สำเร็จ';
       }
