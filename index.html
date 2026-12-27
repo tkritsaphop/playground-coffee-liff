@@ -81,11 +81,23 @@
     .day-tab.active { background: var(--primary); color: #fff; border-color: var(--primary); }
 
     .btn-ghost {
-      width: 100%; padding: 9px; margin-top: 10px;
-      border: 1px dashed var(--accent); border-radius: 10px;
-      background: #FBF7F2; color: var(--accent);
-      font-size: 13px; font-weight: 700; cursor: pointer;
-    }
+  width: 100%;
+  padding: 13px 14px;
+  margin-top: 12px;
+  border: none;
+  border-radius: 12px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 4px 10px rgba(111, 78, 55, 0.28);
+  transition: transform 0.1s ease, opacity 0.15s ease;
+}
+.btn-ghost:active {
+  transform: scale(0.98);
+  opacity: 0.92;
+}
 
     .cart-list { margin-top: 8px; }
     .cart-row {
