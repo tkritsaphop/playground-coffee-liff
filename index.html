@@ -134,6 +134,77 @@
       color: #fff;
       border-color: var(--accent);
     }
+    .cal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin: 6px 0 8px;
+    }
+    .cal-title { font-weight: 800; font-size: 14px; }
+    .cal-nav {
+      border: 1px solid var(--line);
+      background: #faf7f2;
+      border-radius: 8px;
+      padding: 5px 10px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .cal-weekdays {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 4px;
+      margin-bottom: 4px;
+    }
+    .cal-wk-btn {
+      border: 1px solid var(--line);
+      background: #faf7f2;
+      color: var(--muted);
+      border-radius: 7px;
+      padding: 5px 0;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .cal-grid {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 4px;
+    }
+    .cal-day {
+      border: 1px solid var(--line);
+      background: #fff;
+      border-radius: 9px;
+      padding: 6px 2px;
+      text-align: center;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      min-height: 42px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 1px;
+      color: var(--ink);
+    }
+    .cal-day small { font-size: 9px; font-weight: 600; color: var(--muted); }
+    .cal-day.empty { border: 0; background: transparent; cursor: default; }
+    .cal-day.past { opacity: 0.35; cursor: not-allowed; }
+    .cal-day.active {
+      background: var(--accent);
+      color: #fff;
+      border-color: var(--accent);
+    }
+    .cal-day.active small { color: #f6e7d8; }
+    .cal-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 8px;
+      font-size: 12px;
+      color: var(--muted);
+    }
     .btn-add {
       width: 100%;
       margin-top: 14px;
@@ -155,6 +226,36 @@
       font-size: 14px;
     }
     .cart-item:last-child { border-bottom: 0; }
+    .cart-dates-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      margin-top: 6px;
+    }
+    .date-tag {
+      font-size: 11px;
+      background: #f3ece4;
+      color: var(--accent);
+      border-radius: 999px;
+      padding: 2px 8px;
+      font-weight: 600;
+    }
+    .btn-mini {
+      border: 1px solid var(--line);
+      background: #faf7f2;
+      border-radius: 7px;
+      padding: 4px 8px;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      margin-top: 6px;
+      margin-right: 4px;
+    }
+    .btn-mini.editing {
+      background: var(--accent);
+      color: #fff;
+      border-color: var(--accent);
+    }
     .btn-remove {
       border: 0;
       background: #fbeae7;
@@ -167,6 +268,7 @@
     }
     .summary-line { display: flex; justify-content: space-between; font-size: 14px; margin: 6px 0; }
     .summary-total { font-size: 17px; font-weight: 800; color: var(--ok); }
+    .promo-note { font-size: 12px; color: var(--muted); margin-top: 4px; }
     .qr-box { text-align: center; margin-top: 10px; }
     .qr-box img { max-width: 220px; border-radius: 12px; border: 1px solid var(--line); }
     .btn-submit {
@@ -218,7 +320,7 @@
     <div class="card">
       <div id="scheduleSection">
         <label id="scheduleLabel">📅 เลือกวันที่รับเครื่องดื่ม</label>
-        <div class="days-grid" id="daysGrid"></div>
+        <div id="daysGrid"></div>
       </div>
 
       <label for="menuSelect">☕ Menu เมนูเครื่องดื่ม</label>
@@ -271,9 +373,11 @@
       </div>
 
       <div style="margin-top:12px;">
+        <div class="summary-line"><span>จำนวนแก้วรวม</span><span id="cupsText">0 แก้ว</span></div>
         <div class="summary-line"><span>ยอดรวม</span><span id="subtotalText">0 บ.</span></div>
         <div class="summary-line"><span>ส่วนลด</span><span id="discountText">0 บ.</span></div>
         <div class="summary-line summary-total"><span>ยอดสุทธิ</span><span id="totalText">0 บ.</span></div>
+        <div class="promo-note" id="promoNote"></div>
       </div>
 
       <button class="btn-submit" type="button" id="submitBtn" onclick="submitOrder()">✅ ยืนยันและส่งออเดอร์</button>
@@ -283,6 +387,7 @@
   <script>
     const LIFF_ID = '2013454149-G8bDJ2Ax';
     const API_URL = 'https://script.google.com/macros/s/AKfycbxa4M7lhiKMdRIazsHlmEuopjb7znb2m-f_ExK8LkiqqxzcRg6OlPdUuboE33cfJMfnhA/exec';
+    const MONTHLY_MIN_CUPS = 20;
 
     let lineProfile = { userId: 'GUEST', displayName: '' };
     let menusData = [];
@@ -291,6 +396,11 @@
     let selectedQty = 1;
     let selectedDays = [];
     let cart = [];
+
+    const nowInit = new Date();
+    let calYear = nowInit.getFullYear();
+    let calMonth = nowInit.getMonth();
+    let editingCartIndex = null;
 
     function getMenuEmoji(name, category) {
       const n = String(name || '').toLowerCase();
@@ -314,68 +424,248 @@
       return '🌱';
     }
 
+    function formatIsoDate(y, m, d) {
+      return `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+    }
+
+    function formatDateLabel(val) {
+      if (!val) return '';
+      if (/^\d{4}-\d{2}-\d{2}$/.test(val)) {
+        const [y, m, d] = val.split('-').map(Number);
+        const dt = new Date(y, m - 1, d);
+        const thaiWeekdays = ['อา.', 'จ.', 'อ.', 'พ.', 'พฤ.', 'ศ.', 'ส.'];
+        return `${thaiWeekdays[dt.getDay()]} ${d}/${m}/${String(y + 543).slice(-2)}`;
+      }
+      return val;
+    }
+
+    function getActiveDatesTarget() {
+      if (editingCartIndex !== null && cart[editingCartIndex]) {
+        return cart[editingCartIndex].dates;
+      }
+      return selectedDays;
+    }
+
     function setOrderType(type) {
       orderType = type;
+      editingCartIndex = null;
       selectedDays = [];
       document.querySelectorAll('.tab').forEach(el => {
         el.classList.toggle('active', el.dataset.type === type);
       });
       renderSchedule();
+      renderCart();
       updateTotals();
+    }
+
+    function shiftMonth(delta) {
+      const dt = new Date(calYear, calMonth + delta, 1);
+      calYear = dt.getFullYear();
+      calMonth = dt.getMonth();
+      renderSchedule();
+    }
+
+    function toggleWeekdayInMonth(targetJsDay) {
+      const today = new Date();
+      const todayIso = formatIsoDate(today.getFullYear(), today.getMonth(), today.getDate());
+      const daysInMonth = new Date(calYear, calMonth + 1, 0).getDate();
+      const arr = getActiveDatesTarget();
+
+      const matchingIsos = [];
+      for (let d = 1; d <= daysInMonth; d++) {
+        const dt = new Date(calYear, calMonth, d);
+        const iso = formatIsoDate(calYear, calMonth, d);
+        if (dt.getDay() === targetJsDay && iso >= todayIso) {
+          matchingIsos.push(iso);
+        }
+      }
+      if (!matchingIsos.length) return;
+
+      const allSelected = matchingIsos.every(iso => arr.includes(iso));
+      if (allSelected) {
+        matchingIsos.forEach(iso => {
+          const idx = arr.indexOf(iso);
+          if (idx >= 0) arr.splice(idx, 1);
+        });
+      } else {
+        matchingIsos.forEach(iso => {
+          if (!arr.includes(iso)) arr.push(iso);
+        });
+      }
+      arr.sort();
+      if (editingCartIndex !== null) renderCart();
+      renderSchedule();
     }
 
     function renderSchedule() {
       const label = document.getElementById('scheduleLabel');
       const grid = document.getElementById('daysGrid');
+      grid.className = '';
       grid.innerHTML = '';
 
       if (orderType === 'Daily') {
-        label.textContent = '📅 เลือกวันที่รับเครื่องดื่ม (รายวัน)';
+        grid.className = 'days-grid';
+        label.textContent = editingCartIndex !== null
+          ? `📅 แก้วันรับของรายการที่ #${editingCartIndex + 1} (รายวัน)`
+          : '📅 เลือกวันที่รับเครื่องดื่ม (รายวัน)';
+
         const engWeekdays = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
         const thaiWeekdays = ['อา.', 'จ.', 'อ.', 'พ.', 'พฤ.', 'ศ.', 'ส.'];
         const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+        const targetArr = getActiveDatesTarget();
 
         for (let i = 0; i < 7; i++) {
           const d = new Date();
           d.setDate(d.getDate() + i);
           const val = `${engWeekdays[d.getDay()]}, ${d.getDate()} ${months[d.getMonth()]} ${d.getFullYear()}`;
-          const text = `${thaiWeekdays[d.getDay()]} ${d.getDate()}/${d.getMonth() + 1}`;
           const chip = document.createElement('div');
-          chip.className = 'day-chip';
-          chip.textContent = `📆 ${text}`;
-          chip.onclick = () => toggleDay(val, chip, true);
+          chip.className = 'day-chip' + (targetArr.includes(val) ? ' active' : '');
+          chip.textContent = `📆 ${thaiWeekdays[d.getDay()]} ${d.getDate()}/${d.getMonth() + 1}`;
+          chip.onclick = () => {
+            if (editingCartIndex !== null && cart[editingCartIndex]) {
+              cart[editingCartIndex].dates = [val];
+              renderCart();
+            } else {
+              selectedDays = [val];
+            }
+            renderSchedule();
+          };
           grid.appendChild(chip);
         }
-      } else {
-        label.textContent = orderType === 'Weekly'
-          ? '🗓️ เลือกวันในสัปดาห์ (รายสัปดาห์)'
-          : '📆 เลือกวันในเดือน (รายเดือน)';
+        return;
+      }
+
+      if (orderType === 'Weekly') {
+        grid.className = 'days-grid';
+        label.textContent = editingCartIndex !== null
+          ? `🗓️ แก้วันรับของรายการที่ #${editingCartIndex + 1} (รายสัปดาห์)`
+          : '🗓️ เลือกวันในสัปดาห์ (รายสัปดาห์)';
         const days = ['จ.', 'อ.', 'พ.', 'พฤ.', 'ศ.', 'ส.', 'อา.'];
+        const targetArr = getActiveDatesTarget();
         days.forEach(day => {
           const chip = document.createElement('div');
-          chip.className = 'day-chip';
+          chip.className = 'day-chip' + (targetArr.includes(day) ? ' active' : '');
           chip.textContent = `📌 ${day}`;
-          chip.onclick = () => toggleDay(day, chip, false);
+          chip.onclick = () => {
+            const idx = targetArr.indexOf(day);
+            if (idx >= 0) targetArr.splice(idx, 1);
+            else targetArr.push(day);
+            if (editingCartIndex !== null) renderCart();
+            renderSchedule();
+          };
           grid.appendChild(chip);
         });
+        return;
+      }
+
+      const today = new Date();
+      const todayIso = formatIsoDate(today.getFullYear(), today.getMonth(), today.getDate());
+      const monthNamesTh = [
+        'มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน',
+        'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'
+      ];
+      const targetArr = getActiveDatesTarget();
+
+      label.textContent = editingCartIndex !== null
+        ? `📆 ปฏิทินเลือกวันที่ให้เมนูที่ #${editingCartIndex + 1}`
+        : '📆 ตารางปฏิทินเลือกวันที่สั่ง (รายเดือน)';
+
+      const head = document.createElement('div');
+      head.className = 'cal-head';
+      head.innerHTML = `
+        <button class="cal-nav" type="button" onclick="shiftMonth(-1)">◀</button>
+        <div class="cal-title">${monthNamesTh[calMonth]} ${calYear + 543}</div>
+        <button class="cal-nav" type="button" onclick="shiftMonth(1)">▶</button>
+      `;
+      grid.appendChild(head);
+
+      const wk = document.createElement('div');
+      wk.className = 'cal-weekdays';
+      const wkDefs = [
+        { label: 'จ.', jsDay: 1 },
+        { label: 'อ.', jsDay: 2 },
+        { label: 'พ.', jsDay: 3 },
+        { label: 'พฤ.', jsDay: 4 },
+        { label: 'ศ.', jsDay: 5 },
+        { label: 'ส.', jsDay: 6 },
+        { label: 'อา.', jsDay: 0 }
+      ];
+      wkDefs.forEach(w => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'cal-wk-btn';
+        btn.title = `เลือก/ยกเลิกทุกวัน${w.label}ในเดือนนี้`;
+        btn.textContent = w.label;
+        btn.onclick = () => toggleWeekdayInMonth(w.jsDay);
+        wk.appendChild(btn);
+      });
+      grid.appendChild(wk);
+
+      const calGrid = document.createElement('div');
+      calGrid.className = 'cal-grid';
+
+      const firstDay = new Date(calYear, calMonth, 1);
+      const startOffset = (firstDay.getDay() + 6) % 7;
+      const daysInMonth = new Date(calYear, calMonth + 1, 0).getDate();
+
+      for (let i = 0; i < startOffset; i++) {
+        const blank = document.createElement('div');
+        blank.className = 'cal-day empty';
+        calGrid.appendChild(blank);
+      }
+
+      for (let day = 1; day <= daysInMonth; day++) {
+        const iso = formatIsoDate(calYear, calMonth, day);
+        const isPast = iso < todayIso;
+        const cell = document.createElement('button');
+        cell.type = 'button';
+        cell.className = 'cal-day' + (isPast ? ' past' : '') + (targetArr.includes(iso) ? ' active' : '');
+        cell.disabled = isPast;
+        cell.innerHTML = `<span>${day}</span><small>${calMonth + 1}/${String(calYear + 543).slice(-2)}</small>`;
+        cell.onclick = () => {
+          const idx = targetArr.indexOf(iso);
+          if (idx >= 0) targetArr.splice(idx, 1);
+          else targetArr.push(iso);
+          targetArr.sort();
+          if (editingCartIndex !== null) renderCart();
+          renderSchedule();
+        };
+        calGrid.appendChild(cell);
+      }
+
+      grid.appendChild(calGrid);
+
+      const meta = document.createElement('div');
+      meta.className = 'cal-meta';
+      meta.innerHTML = `
+        <span>เลือกแล้ว ${targetArr.length} วัน (กดหัววัน จ.–อา. เพื่อเลือกทั้งวันในเดือน)</span>
+        <button class="btn-mini" type="button" onclick="clearActiveDates()">ล้างวันที่</button>
+      `;
+      grid.appendChild(meta);
+
+      if (editingCartIndex !== null) {
+        const doneBtn = document.createElement('button');
+        doneBtn.type = 'button';
+        doneBtn.className = 'btn-lite';
+        doneBtn.style.marginTop = '8px';
+        doneBtn.textContent = '✅ เสร็จสิ้นการเลือกวันของเมนูนี้';
+        doneBtn.onclick = () => {
+          editingCartIndex = null;
+          renderCart();
+          renderSchedule();
+        };
+        grid.appendChild(doneBtn);
       }
     }
 
-    function toggleDay(val, el, singleSelect) {
-      if (singleSelect) {
-        selectedDays = [val];
-        document.querySelectorAll('.day-chip').forEach(c => c.classList.remove('active'));
-        el.classList.add('active');
-        return;
-      }
-      const idx = selectedDays.indexOf(val);
-      if (idx >= 0) {
-        selectedDays.splice(idx, 1);
-        el.classList.remove('active');
+    function clearActiveDates() {
+      if (editingCartIndex !== null && cart[editingCartIndex]) {
+        cart[editingCartIndex].dates = [];
+        renderCart();
       } else {
-        selectedDays.push(val);
-        el.classList.add('active');
+        selectedDays = [];
       }
+      renderSchedule();
     }
 
     function setQty(q) {
@@ -413,7 +703,8 @@
         sweetness,
         qty: selectedQty,
         unitPrice,
-        lineTotal
+        lineTotal,
+        dates: [...selectedDays]
       });
 
       renderCart();
@@ -425,9 +716,26 @@
       setQty(1);
     }
 
+    function startEditCartDates(index) {
+      editingCartIndex = index;
+      const itemDates = (cart[index] && cart[index].dates) || [];
+      const firstIso = itemDates.find(d => /^\d{4}-\d{2}-\d{2}$/.test(d));
+      if (firstIso) {
+        const [y, m] = firstIso.split('-').map(Number);
+        calYear = y;
+        calMonth = m - 1;
+      }
+      renderCart();
+      renderSchedule();
+      document.getElementById('scheduleSection').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
     function removeCartItem(index) {
       cart.splice(index, 1);
+      if (editingCartIndex === index) editingCartIndex = null;
+      else if (editingCartIndex !== null && editingCartIndex > index) editingCartIndex -= 1;
       renderCart();
+      renderSchedule();
       updateTotals();
     }
 
@@ -439,30 +747,66 @@
         return;
       }
       box.className = '';
-      box.innerHTML = cart.map((item, i) => `
-        <div class="cart-item">
-          <div>
-            <div><strong>${item.menuEmoji} ${item.menuName}</strong> × ${item.qty}</div>
-            <div class="muted">${item.beanEmoji} ${item.beanName} · ${item.sweetness}</div>
+      box.innerHTML = cart.map((item, i) => {
+        const tags = (item.dates && item.dates.length)
+          ? item.dates.map(d => `<span class="date-tag">${formatDateLabel(d)}</span>`).join('')
+          : `<span class="date-tag">ยังไม่ระบุวัน</span>`;
+        const editCls = editingCartIndex === i ? 'btn-mini editing' : 'btn-mini';
+        return `
+          <div class="cart-item">
+            <div>
+              <div><strong>#${i + 1} ${item.menuEmoji} ${item.menuName}</strong> × ${item.qty}</div>
+              <div class="muted">${item.beanEmoji} ${item.beanName} · ${item.sweetness}</div>
+              <div class="cart-dates-row">${tags}</div>
+              <button class="${editCls}" type="button" onclick="startEditCartDates(${i})">📅 เลือกวันเมนูนี้</button>
+            </div>
+            <div style="text-align:right;">
+              <div style="font-weight:700;">${item.lineTotal.toLocaleString()} บ.</div>
+              <button class="btn-remove" type="button" onclick="removeCartItem(${i})">ลบ</button>
+            </div>
           </div>
-          <div style="text-align:right;">
-            <div style="font-weight:700;">${item.lineTotal.toLocaleString()} บ.</div>
-            <button class="btn-remove" type="button" onclick="removeCartItem(${i})">ลบ</button>
-          </div>
-        </div>
-      `).join('');
+        `;
+      }).join('');
+    }
+
+    function getTotalCups() {
+      return cart.reduce((sum, item) => sum + Number(item.qty || 0), 0);
+    }
+
+    function computeDiscount(subtotal, type, totalCups) {
+      if (type === 'Weekly') {
+        return Math.round(subtotal * 0.03);
+      }
+      if (type === 'Monthly') {
+        return totalCups >= MONTHLY_MIN_CUPS ? Math.round(subtotal * 0.05) : 0;
+      }
+      return 0;
     }
 
     function updateTotals() {
-      const subtotal = cart.reduce((s, x) => s + x.lineTotal, 0);
-      let discount = 0;
-      if (orderType === 'Weekly') discount = Math.round(subtotal * 0.03);
-      if (orderType === 'Monthly') discount = Math.round(subtotal * 0.05);
+      const subtotal = cart.reduce((s, x) => s + Number(x.lineTotal || 0), 0);
+      const totalCups = getTotalCups();
+      const discount = computeDiscount(subtotal, orderType, totalCups);
       const total = Math.max(0, subtotal - discount);
 
+      document.getElementById('cupsText').textContent = `${totalCups} แก้ว`;
       document.getElementById('subtotalText').textContent = `${subtotal.toLocaleString()} บ.`;
       document.getElementById('discountText').textContent = `-${discount.toLocaleString()} บ.`;
       document.getElementById('totalText').textContent = `${total.toLocaleString()} บ.`;
+
+      const promoEl = document.getElementById('promoNote');
+      if (orderType === 'Monthly') {
+        if (totalCups >= MONTHLY_MIN_CUPS) {
+          promoEl.textContent = `✅ ครบ ${MONTHLY_MIN_CUPS} แก้วขึ้นไป รับส่วนลดรายเดือน 5% แล้ว`;
+        } else {
+          const remain = MONTHLY_MIN_CUPS - totalCups;
+          promoEl.textContent = `ℹ️ รายเดือนต้องครบ ${MONTHLY_MIN_CUPS} แก้วจึงจะลด 5% (ขาดอีก ${remain} แก้ว)`;
+        }
+      } else if (orderType === 'Weekly') {
+        promoEl.textContent = 'ℹ️ รายสัปดาห์รับส่วนลด 3%';
+      } else {
+        promoEl.textContent = '';
+      }
     }
 
     function fileToBase64(file) {
@@ -480,7 +824,14 @@
 
     async function submitOrder() {
       if (!cart.length) return alert('กรุณาเพิ่มเครื่องดื่มลงตะกร้าก่อนครับ');
-      if (!selectedDays.length) return alert('กรุณาเลือกวันรับเครื่องดื่มก่อนครับ');
+
+      const allDatesSet = new Set(selectedDays);
+      cart.forEach(item => (item.dates || []).forEach(d => allDatesSet.add(d)));
+      const allDates = Array.from(allDatesSet);
+
+      if (!allDates.length) {
+        return alert('กรุณาเลือกวันรับเครื่องดื่มอย่างน้อย 1 วันครับ');
+      }
 
       const customerName = document.getElementById('customerName').value.trim() || lineProfile.displayName || 'ลูกค้า';
       const note = document.getElementById('noteInput').value.trim();
@@ -494,15 +845,16 @@
         slipMimeType = converted.mimeType;
       }
 
-      const subtotal = cart.reduce((s, x) => s + x.lineTotal, 0);
-      let discount = 0;
-      if (orderType === 'Weekly') discount = Math.round(subtotal * 0.03);
-      if (orderType === 'Monthly') discount = Math.round(subtotal * 0.05);
+      const subtotal = cart.reduce((s, x) => s + Number(x.lineTotal || 0), 0);
+      const totalCups = getTotalCups();
+      const discount = computeDiscount(subtotal, orderType, totalCups);
       const totalPrice = Math.max(0, subtotal - discount);
 
-      const itemsSummary = cart.map(x =>
-        `${x.menuEmoji} ${x.menuName} (${x.beanEmoji} ${x.beanName}, ${x.sweetness}) × ${x.qty} = ${x.lineTotal} บ.`
-      ).join('\n');
+      const itemsSummary = cart.map((x, i) => {
+        const itemDates = (x.dates && x.dates.length) ? x.dates : allDates;
+        const dText = itemDates.map(formatDateLabel).join(', ');
+        return `#${i + 1} ${x.menuEmoji} ${x.menuName} (${x.beanEmoji} ${x.beanName}, ${x.sweetness}) × ${x.qty} = ${x.lineTotal} บ. [วันรับ: ${dText}]`;
+      }).join('\n');
 
       const btn = document.getElementById('submitBtn');
       btn.disabled = true;
@@ -518,8 +870,9 @@
               lineUserId: lineProfile.userId,
               customerName,
               orderType,
-              selectedDays: selectedDays.join(', '),
+              selectedDays: allDates.join(', '),
               itemsSummary,
+              totalCups,
               subtotal,
               discount,
               totalPrice,
@@ -535,6 +888,7 @@
         alert(`✅ ส่งออเดอร์สำเร็จ\nรหัส: ${json.result.orderId}\nยอดสุทธิ: ${Number(json.result.totalPrice).toLocaleString()} บ.`);
         cart = [];
         selectedDays = [];
+        editingCartIndex = null;
         document.getElementById('noteInput').value = '';
         document.getElementById('slipInput').value = '';
         renderCart();
