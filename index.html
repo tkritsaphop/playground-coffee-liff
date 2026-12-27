@@ -126,27 +126,6 @@
       color: #fff;
       border-color: var(--accent-2);
     }
-    .days-grid {
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 6px;
-      margin-top: 6px;
-    }
-    .day-chip {
-      border: 1px solid var(--line);
-      background: #faf7f2;
-      border-radius: 10px;
-      padding: 8px 6px;
-      font-size: 12px;
-      text-align: center;
-      cursor: pointer;
-      font-weight: 600;
-    }
-    .day-chip.active {
-      background: var(--accent);
-      color: #fff;
-      border-color: var(--accent);
-    }
     .cal-head {
       display: flex;
       align-items: center;
@@ -178,6 +157,10 @@
       font-size: 11px;
       font-weight: 700;
       cursor: pointer;
+    }
+    .cal-wk-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
     }
     .cal-grid {
       display: grid;
@@ -555,8 +538,8 @@
 
     const DEFAULT_ANNOUNCEMENTS = {
       global: '📣 ยินดีต้อนรับสู่ Playground Coffee & Co',
-      Daily: '☕ รายวัน: รับคิวเช้า 07:30–10:00 น. เลือกวันรับได้ล่วงหน้า 7 วัน',
-      Weekly: '🗓️ รายสัปดาห์: รับส่วนลด 3% เลือกวันรับล่วงหน้าได้',
+      Daily: '☕ รายวัน: เลือกวันรับได้ 1 วันในปฏิทิน (รับคิวเช้า 07:30–10:00 น.)',
+      Weekly: '🗓️ รายสัปดาห์: รับส่วนลด 3% เลือกหลายวันในปฏิทินได้',
       Monthly: '📆 รายเดือน: สั่งขั้นต่ำ 20 แก้ว รับส่วนลด 5% จิ้มวันในปฏิทินได้ตามสะดวก'
     };
 
@@ -744,6 +727,15 @@
       return selectedDays;
     }
 
+    function setActiveDatesTarget(nextArr) {
+      if (editingCartIndex !== null && cart[editingCartIndex]) {
+        cart[editingCartIndex].dates = nextArr;
+        renderCart();
+      } else {
+        selectedDays = nextArr;
+      }
+    }
+
     function setOrderType(type) {
       orderType = type;
       editingCartIndex = null;
@@ -765,10 +757,11 @@
     }
 
     function toggleWeekdayInMonth(targetJsDay) {
+      if (orderType === 'Daily') return;
       const today = new Date();
       const todayIso = formatIsoDate(today.getFullYear(), today.getMonth(), today.getDate());
       const daysInMonth = new Date(calYear, calMonth + 1, 0).getDate();
-      const arr = getActiveDatesTarget();
+      const arr = [...getActiveDatesTarget()];
 
       const matchingIsos = [];
       for (let d = 1; d <= daysInMonth; d++) {
@@ -792,61 +785,16 @@
         });
       }
       arr.sort();
-      if (editingCartIndex !== null) renderCart();
+      setActiveDatesTarget(arr);
       renderSchedule();
     }
 
     function renderSchedule() {
       const label = document.getElementById('scheduleLabel');
       const grid = document.getElementById('daysGrid');
-      grid.className = '';
       grid.innerHTML = '';
 
-      if (orderType === 'Daily' || orderType === 'Weekly') {
-        grid.className = 'days-grid';
-        const modeText = orderType === 'Daily' ? 'รายวัน' : 'รายสัปดาห์';
-        label.textContent = editingCartIndex !== null
-          ? `📅 แก้วันรับของรายการที่ #${editingCartIndex + 1} (${modeText})`
-          : `📅 เลือกวันที่รับเครื่องดื่ม (${modeText})`;
-
-        const engWeekdays = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-        const thaiWeekdays = ['อา.', 'จ.', 'อ.', 'พ.', 'พฤ.', 'ศ.', 'ส.'];
-        const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-        const targetArr = getActiveDatesTarget();
-
-        for (let i = 0; i < 7; i++) {
-          const d = new Date();
-          d.setDate(d.getDate() + i);
-          const iso = formatIsoDate(d.getFullYear(), d.getMonth(), d.getDate());
-          const val = `${engWeekdays[d.getDay()]}, ${d.getDate()} ${months[d.getMonth()]} ${d.getFullYear()}`;
-          const chip = document.createElement('div');
-          const isSelected = targetArr.includes(val) || targetArr.includes(iso);
-          chip.className = 'day-chip' + (isSelected ? ' active' : '');
-          chip.textContent = `📆 ${thaiWeekdays[d.getDay()]} ${d.getDate()}/${d.getMonth() + 1}`;
-          chip.onclick = () => {
-            if (orderType === 'Daily') {
-              if (editingCartIndex !== null && cart[editingCartIndex]) {
-                cart[editingCartIndex].dates = [val];
-                renderCart();
-              } else {
-                selectedDays = [val];
-              }
-            } else {
-              const idx = targetArr.indexOf(val);
-              if (idx >= 0) targetArr.splice(idx, 1);
-              else {
-                targetArr.push(val);
-                targetArr.sort();
-              }
-              if (editingCartIndex !== null) renderCart();
-            }
-            renderSchedule();
-          };
-          grid.appendChild(chip);
-        }
-        return;
-      }
-
+      const modeText = orderType === 'Daily' ? 'รายวัน' : (orderType === 'Weekly' ? 'รายสัปดาห์' : 'รายเดือน');
       const today = new Date();
       const todayIso = formatIsoDate(today.getFullYear(), today.getMonth(), today.getDate());
       const monthNamesTh = [
@@ -856,8 +804,8 @@
       const targetArr = getActiveDatesTarget();
 
       label.textContent = editingCartIndex !== null
-        ? `📆 ปฏิทินเลือกวันที่ให้เมนูที่ #${editingCartIndex + 1}`
-        : '📆 ตารางปฏิทินเลือกวันที่สั่ง (รายเดือน)';
+        ? `📅 ปฏิทินเลือกวันที่ให้เมนูที่ #${editingCartIndex + 1} (${modeText})`
+        : `📅 ตารางปฏิทินเลือกวันที่สั่ง (${modeText})`;
 
       const head = document.createElement('div');
       head.className = 'cal-head';
@@ -883,7 +831,10 @@
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = 'cal-wk-btn';
-        btn.title = `เลือก/ยกเลิกทุกวัน${w.label}ในเดือนนี้`;
+        btn.disabled = orderType === 'Daily';
+        btn.title = orderType === 'Daily'
+          ? 'โหมดรายวันเลือกได้ 1 วัน'
+          : `เลือก/ยกเลิกทุกวัน${w.label}ในเดือนนี้`;
         btn.textContent = w.label;
         btn.onclick = () => toggleWeekdayInMonth(w.jsDay);
         wk.appendChild(btn);
@@ -912,11 +863,16 @@
         cell.disabled = isPast;
         cell.innerHTML = `<span>${day}</span><small>${calMonth + 1}/${String(calYear + 543).slice(-2)}</small>`;
         cell.onclick = () => {
-          const idx = targetArr.indexOf(iso);
-          if (idx >= 0) targetArr.splice(idx, 1);
-          else targetArr.push(iso);
-          targetArr.sort();
-          if (editingCartIndex !== null) renderCart();
+          if (orderType === 'Daily') {
+            setActiveDatesTarget([iso]);
+          } else {
+            const arr = [...getActiveDatesTarget()];
+            const idx = arr.indexOf(iso);
+            if (idx >= 0) arr.splice(idx, 1);
+            else arr.push(iso);
+            arr.sort();
+            setActiveDatesTarget(arr);
+          }
           renderSchedule();
         };
         calGrid.appendChild(cell);
@@ -926,8 +882,11 @@
 
       const meta = document.createElement('div');
       meta.className = 'cal-meta';
+      const helperText = orderType === 'Daily'
+        ? `เลือกแล้ว ${targetArr.length}/1 วัน`
+        : `เลือกแล้ว ${targetArr.length} วัน (กดหัววัน จ.–อา. เพื่อเลือกทั้งวันในเดือน)`;
       meta.innerHTML = `
-        <span>เลือกแล้ว ${targetArr.length} วัน (กดหัววัน จ.–อา. เพื่อเลือกทั้งวันในเดือน)</span>
+        <span>${helperText}</span>
         <button class="btn-mini" type="button" onclick="clearActiveDates()">ล้างวันที่</button>
       `;
       grid.appendChild(meta);
@@ -948,12 +907,7 @@
     }
 
     function clearActiveDates() {
-      if (editingCartIndex !== null && cart[editingCartIndex]) {
-        cart[editingCartIndex].dates = [];
-        renderCart();
-      } else {
-        selectedDays = [];
-      }
+      setActiveDatesTarget([]);
       renderSchedule();
     }
 
@@ -1119,7 +1073,7 @@
 
       const allDatesSet = new Set(selectedDays);
       cart.forEach(item => (item.dates || []).forEach(d => allDatesSet.add(d)));
-      const allDates = Array.from(allDatesSet);
+      const allDates = Array.from(allDatesSet).sort();
 
       if (!allDates.length) {
         return showPopup('กรุณาเลือกวันรับเครื่องดื่มอย่างน้อย 1 วันครับ');
