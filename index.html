@@ -508,7 +508,6 @@
 
       <button class="btn-submit" type="button" id="submitBtn" onclick="openPaymentStep()">ยืนยันออเดอร์ + ชำระเงิน</button>
 
-      <!-- ขั้นตอนชำระเงิน: สรุปยอด + QR Code + ปุ่มดาวน์โหลด + แนบสลิปเพื่อยืนยันออเดอร์ -->
       <div class="payment-box" id="paymentBox">
         <div style="font-weight:800; font-size:16px;">💳 สรุปยอดและชำระเงิน</div>
         <div class="pay-summary" id="paymentSummaryText"></div>
@@ -516,6 +515,7 @@
         <div class="qr-box">
           <div class="muted" style="margin-bottom:6px;">📱 สแกน QR Code เพื่อโอนเงิน</div>
           <img id="qrImg" alt="QR Code ร้าน Playground Coffee & Co" />
+          <div class="muted" id="qrFallbackNote" style="margin-top:6px;"></div>
           <div>
             <a id="downloadQrBtn" class="btn-download" target="_blank" rel="noopener" download="Playground_Coffee_QR.png">
               ⬇️ ดาวน์โหลด QR Code
@@ -549,14 +549,17 @@
     const LIFF_ID = '2013454149-G8bDJ2Ax';
     const API_URL = 'https://script.google.com/macros/s/AKfycbxa4M7lhiKMdRIazsHlmEuopjb7znb2m-f_ExK8LkiqqxzcRg6OlPdUuboE33cfJMfnhA/exec';
     const SHOP_QR_FILE_ID = '1EpQZ4X6CQWYJOPZQleiCdDScxolxCaQ9';
-     const SHOP_QR_VIEW_URL = './qr-payment.png';
-  const SHOP_QR_DOWNLOAD_URL = './qr-payment.png';
+    const SHOP_QR_DRIVE_VIEW = `https://drive.google.com/file/d/${SHOP_QR_FILE_ID}/view?usp=drive_link`;
+    const SHOP_QR_DRIVE_DOWNLOAD = `https://drive.google.com/uc?export=download&id=${SHOP_QR_FILE_ID}`;
+    const SHOP_QR_LOCAL_FALLBACK = './qr.png';
     const MONTHLY_MIN_CUPS = 20;
 
     let lineProfile = { userId: 'GUEST', displayName: '' };
     let menusData = [];
     let beansData = [];
     let announcementsData = { global: '', Daily: '', Weekly: '', Monthly: '' };
+    let shopQrDataUrl = '';
+    let shopQrDownloadUrl = SHOP_QR_DRIVE_DOWNLOAD;
     let orderType = 'Daily';
     let selectedQty = 1;
     let selectedDays = [];
@@ -596,6 +599,33 @@
       setTimeout(() => {
         showPopup('ปิดหน้าต่างอัตโนมัติไม่ได้ในเบราว์เซอร์นี้ สามารถกดปุ่มย้อนกลับหรือปิดแท็บได้เลยครับ', 'ออกจากเมนู');
       }, 250);
+    }
+
+    function applyShopQrToUi() {
+      const qrImg = document.getElementById('qrImg');
+      const dlBtn = document.getElementById('downloadQrBtn');
+      const statusEl = document.getElementById('qrFallbackNote');
+
+      dlBtn.href = shopQrDownloadUrl || SHOP_QR_DRIVE_DOWNLOAD;
+      if (statusEl) statusEl.textContent = '';
+
+      const candidates = [
+        shopQrDataUrl,
+        `https://drive.google.com/thumbnail?id=${SHOP_QR_FILE_ID}&sz=w800`,
+        SHOP_QR_LOCAL_FALLBACK
+      ].filter(Boolean);
+
+      let idx = 0;
+      qrImg.onerror = () => {
+        idx += 1;
+        if (idx < candidates.length) {
+          qrImg.src = candidates[idx];
+        } else if (statusEl) {
+          statusEl.innerHTML = `แสดงรูปในหน้าแอปไม่ได้ <a href="${SHOP_QR_DRIVE_VIEW}" target="_blank" rel="noopener">เปิดดู QR บน Drive</a>`;
+        }
+      };
+
+      qrImg.src = candidates[0] || SHOP_QR_DRIVE_DOWNLOAD;
     }
 
     function renderAnnouncement() {
@@ -1048,7 +1078,6 @@
       });
     }
 
-    // ขั้นตอนที่ 1: กด "ยืนยันออเดอร์ + ชำระเงิน" -> สรุปยอด + โชว์ QR Code + ช่องแนบสลิป (ยังไม่บันทึกออเดอร์)
     function openPaymentStep() {
       if (!cart.length) return showPopup('กรุณาเพิ่มเครื่องดื่มลงตะกร้าก่อนครับ');
 
@@ -1100,8 +1129,7 @@
       if (note) summaryLines.push(`หมายเหตุ: ${note}`);
 
       document.getElementById('paymentSummaryText').textContent = summaryLines.join('\n');
-      document.getElementById('qrImg').src = SHOP_QR_VIEW_URL;
-      document.getElementById('downloadQrBtn').href = SHOP_QR_DOWNLOAD_URL;
+      applyShopQrToUi();
       document.getElementById('slipInput').value = '';
       document.getElementById('slipPreviewBox').style.display = 'none';
       document.getElementById('confirmOrderBtn').disabled = true;
@@ -1132,7 +1160,6 @@
       btn.disabled = false;
     }
 
-    // ขั้นตอนที่ 2: แนบสลิปแล้วกดยืนยัน = บันทึกออเดอร์ + อัปโหลดสลิปพร้อมกันทีเดียว
     async function confirmOrderWithSlip() {
       if (!pendingOrderPayload) {
         return showPopup('กรุณากด "ยืนยันออเดอร์ + ชำระเงิน" เพื่อสรุปยอดก่อนครับ');
@@ -1248,6 +1275,8 @@
         const data = json.data || {};
         menusData = data.menus || [];
         beansData = data.beans || [];
+        shopQrDataUrl = String(data.qrCodeDataUrl || '').trim();
+        shopQrDownloadUrl = String(data.qrCodeDownloadUrl || '').trim() || SHOP_QR_DRIVE_DOWNLOAD;
         announcementsData = Object.assign(
           { global: '', Daily: '', Weekly: '', Monthly: '' },
           data.announcements || {}
