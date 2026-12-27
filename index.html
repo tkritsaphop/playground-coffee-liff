@@ -47,7 +47,7 @@
       cursor: pointer;
     }
     .notice-banner {
-      display: block;
+      display: none;
       background: #fff7eb;
       border: 1px solid #e6cfa9;
       color: #4a2e16;
@@ -449,7 +449,7 @@
       <div id="historyList" class="muted">กำลังโหลด...</div>
     </div>
 
-    <div class="notice-banner" id="noticeBanner">📣 ยินดีต้อนรับสู่ Playground Coffee & Co — กำลังโหลดประกาศล่าสุดจากร้าน...</div>
+    <div class="notice-banner" id="noticeBanner" style="display:none;"></div>
 
     <div class="tabs">
       <button class="tab active" data-type="Daily" onclick="setOrderType('Daily')">📅 รายวัน</button>
@@ -560,17 +560,10 @@
     const SHOP_QR_LOCAL_FALLBACK = './qr.png';
     const MONTHLY_MIN_CUPS = 20;
 
-    const DEFAULT_ANNOUNCEMENTS = {
-      global: '📣 ยินดีต้อนรับสู่ Playground Coffee & Co',
-      Daily: '☕ รายวัน: เลือกวันรับได้ 1 วันในปฏิทิน (รับคิวเช้า 07:30–10:00 น.)',
-      Weekly: '🗓️ รายสัปดาห์: รับส่วนลด 3% เลือกหลายวันในปฏิทินได้',
-      Monthly: '📆 รายเดือน: สั่งขั้นต่ำ 20 แก้ว รับส่วนลด 5% จิ้มวันในปฏิทินได้ตามสะดวก'
-    };
-
     let lineProfile = { userId: 'GUEST', displayName: '' };
     let menusData = [];
     let beansData = [];
-    let announcementsData = Object.assign({}, DEFAULT_ANNOUNCEMENTS);
+    let announcementsData = { global: '', Daily: '', Weekly: '', Monthly: '' };
     let shopQrDataUrl = '';
     let shopQrDownloadUrl = SHOP_QR_DRIVE_DOWNLOAD;
     let orderType = 'Daily';
@@ -683,7 +676,13 @@
       const globalMsg = String((announcementsData && announcementsData.global) || '').trim();
       const combined = [globalMsg, modeMsg].filter(Boolean).join('\n');
 
-      el.textContent = combined || DEFAULT_ANNOUNCEMENTS.global;
+      if (!combined) {
+        el.textContent = '';
+        el.style.display = 'none';
+        return;
+      }
+
+      el.textContent = combined;
       el.style.display = 'block';
     }
 
@@ -1333,8 +1332,14 @@
         beansData = data.beans || [];
         shopQrDataUrl = String(data.qrCodeDataUrl || '').trim();
         shopQrDownloadUrl = String(data.qrCodeDownloadUrl || '').trim() || SHOP_QR_DRIVE_DOWNLOAD;
-        announcementsData = Object.assign({}, DEFAULT_ANNOUNCEMENTS, data.announcements || {});
 
+        const incomingAnn = data.announcements || {};
+        announcementsData = {
+          global: String(incomingAnn.global || '').trim(),
+          Daily: String(incomingAnn.Daily || '').trim(),
+          Weekly: String(incomingAnn.Weekly || '').trim(),
+          Monthly: String(incomingAnn.Monthly || '').trim()
+        };
         renderAnnouncement();
 
         const menuSelect = document.getElementById('menuSelect');
