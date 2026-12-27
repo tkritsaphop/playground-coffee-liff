@@ -46,6 +46,20 @@
       font-weight: 600;
       cursor: pointer;
     }
+    .notice-banner {
+      display: none;
+      background: #fff7eb;
+      border: 1px solid #e6cfa9;
+      color: #4a2e16;
+      border-radius: 14px;
+      padding: 11px 14px;
+      margin-bottom: 10px;
+      font-size: 13px;
+      font-weight: 600;
+      line-height: 1.45;
+      white-space: pre-line;
+    }
+    .notice-banner.show { display: block; }
     .tabs {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
@@ -327,7 +341,6 @@
     }
     .muted { color: var(--muted); font-size: 13px; }
 
-    /* Custom Pop-up Modal (ไม่มีชื่อโดเมน) */
     .modal-backdrop {
       display: none;
       position: fixed;
@@ -385,6 +398,8 @@
       <div style="font-weight:800; margin-bottom:8px;">📜 ประวัติการสั่งซื้อของฉัน</div>
       <div id="historyList" class="muted">กำลังโหลด...</div>
     </div>
+
+    <div class="notice-banner" id="noticeBanner"></div>
 
     <div class="tabs">
       <button class="tab active" data-type="Daily" onclick="setOrderType('Daily')">📅 รายวัน</button>
@@ -449,7 +464,6 @@
 
       <button class="btn-submit" type="button" id="submitBtn" onclick="submitOrder()">ยืนยันออเดอร์ + ชำระเงิน</button>
 
-      <!-- แสดงหลังยืนยันออเดอร์ เพื่อสแกน QR Code แล้วค่อยแนบสลิป -->
       <div class="payment-box" id="paymentBox">
         <div style="font-weight:800; font-size:15px;">💳 ชำระเงินและแนบสลิป</div>
         <div class="muted" id="createdOrderInfo" style="margin-top:4px;"></div>
@@ -467,7 +481,6 @@
     </div>
   </div>
 
-  <!-- Custom Pop-up -->
   <div class="modal-backdrop" id="popupModal" role="dialog" aria-modal="true">
     <div class="modal-card">
       <div class="modal-title" id="popupTitle">Playground Coffee & Co</div>
@@ -484,6 +497,7 @@
     let lineProfile = { userId: 'GUEST', displayName: '' };
     let menusData = [];
     let beansData = [];
+    let announcementsData = { global: '', Daily: '', Weekly: '', Monthly: '' };
     let orderType = 'Daily';
     let selectedQty = 1;
     let selectedDays = [];
@@ -523,6 +537,22 @@
       setTimeout(() => {
         showPopup('ปิดหน้าต่างอัตโนมัติไม่ได้ในเบราว์เซอร์นี้ สามารถกดปุ่มย้อนกลับหรือปิดแท็บได้เลยครับ', 'ออกจากเมนู');
       }, 250);
+    }
+
+    function renderAnnouncement() {
+      const el = document.getElementById('noticeBanner');
+      if (!el) return;
+      const modeMsg = String((announcementsData && announcementsData[orderType]) || '').trim();
+      const globalMsg = String((announcementsData && announcementsData.global) || '').trim();
+      const combined = [globalMsg, modeMsg].filter(Boolean).join('\n');
+
+      if (!combined) {
+        el.textContent = '';
+        el.classList.remove('show');
+        return;
+      }
+      el.textContent = combined;
+      el.classList.add('show');
     }
 
     function fallbackMenuEmoji(name, category) {
@@ -596,6 +626,7 @@
       document.querySelectorAll('.tab').forEach(el => {
         el.classList.toggle('active', el.dataset.type === type);
       });
+      renderAnnouncement();
       renderSchedule();
       renderCart();
       updateTotals();
@@ -1105,6 +1136,7 @@
     }
 
     async function initApp() {
+      renderAnnouncement();
       renderSchedule();
       updateTotals();
 
@@ -1128,6 +1160,12 @@
         const data = json.data || {};
         menusData = data.menus || [];
         beansData = data.beans || [];
+        announcementsData = Object.assign(
+          { global: '', Daily: '', Weekly: '', Monthly: '' },
+          data.announcements || {}
+        );
+
+        renderAnnouncement();
 
         const menuSelect = document.getElementById('menuSelect');
         menuSelect.innerHTML = '<option value="" selected>-- กรุณาเลือก Menu เมนูเครื่องดื่ม --</option>';
