@@ -47,7 +47,7 @@
       cursor: pointer;
     }
     .notice-banner {
-      display: none;
+      display: block;
       background: #fff7eb;
       border: 1px solid #e6cfa9;
       color: #4a2e16;
@@ -59,7 +59,6 @@
       line-height: 1.45;
       white-space: pre-line;
     }
-    .notice-banner.show { display: block; }
     .tabs {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
@@ -320,7 +319,7 @@
       border: 1px solid #d9cbb9;
       font-size: 13px;
       font-weight: 700;
-      text-decoration: none;
+      cursor: pointer;
     }
     .slip-preview {
       display: none;
@@ -443,7 +442,7 @@
       <div id="historyList" class="muted">กำลังโหลด...</div>
     </div>
 
-    <div class="notice-banner" id="noticeBanner"></div>
+    <div class="notice-banner" id="noticeBanner">📣 ยินดีต้อนรับสู่ Playground Coffee & Co — กำลังโหลดประกาศล่าสุดจากร้าน...</div>
 
     <div class="tabs">
       <button class="tab active" data-type="Daily" onclick="setOrderType('Daily')">📅 รายวัน</button>
@@ -517,9 +516,9 @@
           <img id="qrImg" alt="QR Code ร้าน Playground Coffee & Co" />
           <div class="muted" id="qrFallbackNote" style="margin-top:6px;"></div>
           <div>
-            <a id="downloadQrBtn" class="btn-download" target="_blank" rel="noopener" download="Playground_Coffee_QR.png">
+            <button type="button" id="downloadQrBtn" class="btn-download" onclick="downloadShopQr()">
               ⬇️ ดาวน์โหลด QR Code
-            </a>
+            </button>
           </div>
         </div>
 
@@ -554,10 +553,17 @@
     const SHOP_QR_LOCAL_FALLBACK = './qr.png';
     const MONTHLY_MIN_CUPS = 20;
 
+    const DEFAULT_ANNOUNCEMENTS = {
+      global: '📣 ยินดีต้อนรับสู่ Playground Coffee & Co',
+      Daily: '☕ รายวัน: รับคิวเช้า 07:30–10:00 น. เลือกวันรับได้ล่วงหน้า 7 วัน',
+      Weekly: '🗓️ รายสัปดาห์: รับส่วนลด 3% เลือกวันรับล่วงหน้าได้',
+      Monthly: '📆 รายเดือน: สั่งขั้นต่ำ 20 แก้ว รับส่วนลด 5% จิ้มวันในปฏิทินได้ตามสะดวก'
+    };
+
     let lineProfile = { userId: 'GUEST', displayName: '' };
     let menusData = [];
     let beansData = [];
-    let announcementsData = { global: '', Daily: '', Weekly: '', Monthly: '' };
+    let announcementsData = Object.assign({}, DEFAULT_ANNOUNCEMENTS);
     let shopQrDataUrl = '';
     let shopQrDownloadUrl = SHOP_QR_DRIVE_DOWNLOAD;
     let orderType = 'Daily';
@@ -601,12 +607,47 @@
       }, 250);
     }
 
+    function triggerFileDownload(href, fileName) {
+      const a = document.createElement('a');
+      a.href = href;
+      a.download = fileName;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    }
+
+    async function downloadShopQr() {
+      const qrImg = document.getElementById('qrImg');
+      const fileName = 'Playground_Coffee_QR.png';
+
+      try {
+        const src = (qrImg && qrImg.src) ? qrImg.src : shopQrDataUrl;
+        if (src && src.startsWith('data:')) {
+          triggerFileDownload(src, fileName);
+          return;
+        }
+        const fetchUrl = src || SHOP_QR_DRIVE_DOWNLOAD;
+        const res = await fetch(fetchUrl, { mode: 'cors' });
+        if (res.ok) {
+          const blob = await res.blob();
+          const blobUrl = URL.createObjectURL(blob);
+          triggerFileDownload(blobUrl, fileName);
+          setTimeout(() => URL.revokeObjectURL(blobUrl), 4000);
+          return;
+        }
+      } catch (e) {}
+
+      window.open(shopQrDownloadUrl || SHOP_QR_DRIVE_VIEW, '_blank', 'noopener');
+      showPopup(
+        'หากเครื่องไม่ดาวน์โหลดอัตโนมัติ ให้กดค้างที่รูป QR Code แล้วเลือก "บันทึกรูปภาพ" ได้เลยครับ',
+        'ดาวน์โหลด QR Code'
+      );
+    }
+
     function applyShopQrToUi() {
       const qrImg = document.getElementById('qrImg');
-      const dlBtn = document.getElementById('downloadQrBtn');
       const statusEl = document.getElementById('qrFallbackNote');
 
-      dlBtn.href = shopQrDownloadUrl || SHOP_QR_DRIVE_DOWNLOAD;
       if (statusEl) statusEl.textContent = '';
 
       const candidates = [
@@ -635,13 +676,8 @@
       const globalMsg = String((announcementsData && announcementsData.global) || '').trim();
       const combined = [globalMsg, modeMsg].filter(Boolean).join('\n');
 
-      if (!combined) {
-        el.textContent = '';
-        el.classList.remove('show');
-        return;
-      }
-      el.textContent = combined;
-      el.classList.add('show');
+      el.textContent = combined || DEFAULT_ANNOUNCEMENTS.global;
+      el.style.display = 'block';
     }
 
     function fallbackMenuEmoji(name, category) {
@@ -1277,10 +1313,7 @@
         beansData = data.beans || [];
         shopQrDataUrl = String(data.qrCodeDataUrl || '').trim();
         shopQrDownloadUrl = String(data.qrCodeDownloadUrl || '').trim() || SHOP_QR_DRIVE_DOWNLOAD;
-        announcementsData = Object.assign(
-          { global: '', Daily: '', Weekly: '', Monthly: '' },
-          data.announcements || {}
-        );
+        announcementsData = Object.assign({}, DEFAULT_ANNOUNCEMENTS, data.announcements || {});
 
         renderAnnouncement();
 
