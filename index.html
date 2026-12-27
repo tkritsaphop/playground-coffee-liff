@@ -126,19 +126,35 @@
       color: #fff;
       border-color: var(--accent-2);
     }
+    .cal-box {
+      border: 1px solid var(--line);
+      background: #fcfaf7;
+      border-radius: 14px;
+      padding: 10px;
+    }
+    .cal-mode-pill {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 700;
+      background: #f3ece4;
+      color: var(--accent);
+      border-radius: 999px;
+      padding: 3px 9px;
+      margin-bottom: 8px;
+    }
     .cal-head {
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 8px;
-      margin: 6px 0 8px;
+      margin: 0 0 8px;
     }
     .cal-title { font-weight: 800; font-size: 14px; }
     .cal-nav {
       border: 1px solid var(--line);
-      background: #faf7f2;
+      background: #fff;
       border-radius: 8px;
-      padding: 5px 10px;
+      padding: 5px 11px;
       font-weight: 700;
       cursor: pointer;
     }
@@ -176,7 +192,7 @@
       font-size: 13px;
       font-weight: 700;
       cursor: pointer;
-      min-height: 42px;
+      min-height: 44px;
       display: flex;
       flex-direction: column;
       align-items: center;
@@ -197,9 +213,17 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
       margin-top: 8px;
       font-size: 12px;
       color: var(--muted);
+    }
+    .cal-selected-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      margin-top: 8px;
     }
     .btn-add {
       width: 100%;
@@ -435,8 +459,8 @@
 
     <div class="card">
       <div id="scheduleSection">
-        <label id="scheduleLabel">📅 เลือกวันที่รับเครื่องดื่ม</label>
-        <div id="daysGrid"></div>
+        <label id="scheduleLabel">📅 ปฏิทินเลือกวันที่สั่ง</label>
+        <div id="daysGrid" class="cal-box"></div>
       </div>
 
       <label for="menuSelect">☕ Menu เมนูเครื่องดื่ม</label>
@@ -740,6 +764,9 @@
       orderType = type;
       editingCartIndex = null;
       selectedDays = [];
+      const today = new Date();
+      calYear = today.getFullYear();
+      calMonth = today.getMonth();
       document.querySelectorAll('.tab').forEach(el => {
         el.classList.toggle('active', el.dataset.type === type);
       });
@@ -753,6 +780,18 @@
       const dt = new Date(calYear, calMonth + delta, 1);
       calYear = dt.getFullYear();
       calMonth = dt.getMonth();
+      renderSchedule();
+    }
+
+    function selectNext7Days() {
+      if (orderType === 'Daily') return;
+      const arr = [];
+      for (let i = 0; i < 7; i++) {
+        const d = new Date();
+        d.setDate(d.getDate() + i);
+        arr.push(formatIsoDate(d.getFullYear(), d.getMonth(), d.getDate()));
+      }
+      setActiveDatesTarget(arr);
       renderSchedule();
     }
 
@@ -792,9 +831,14 @@
     function renderSchedule() {
       const label = document.getElementById('scheduleLabel');
       const grid = document.getElementById('daysGrid');
+      grid.className = 'cal-box';
       grid.innerHTML = '';
 
       const modeText = orderType === 'Daily' ? 'รายวัน' : (orderType === 'Weekly' ? 'รายสัปดาห์' : 'รายเดือน');
+      const ruleText = orderType === 'Daily'
+        ? 'โหมดรายวัน: เลือกได้ 1 วัน'
+        : (orderType === 'Weekly' ? 'โหมดรายสัปดาห์: เลือกได้หลายวันหรือกดหัววัน จ.–อา.' : 'โหมดรายเดือน: เลือกได้หลายวันหรือกดหัววัน จ.–อา.');
+
       const today = new Date();
       const todayIso = formatIsoDate(today.getFullYear(), today.getMonth(), today.getDate());
       const monthNamesTh = [
@@ -805,7 +849,12 @@
 
       label.textContent = editingCartIndex !== null
         ? `📅 ปฏิทินเลือกวันที่ให้เมนูที่ #${editingCartIndex + 1} (${modeText})`
-        : `📅 ตารางปฏิทินเลือกวันที่สั่ง (${modeText})`;
+        : `📅 ปฏิทินเลือกวันที่สั่ง (${modeText})`;
+
+      const pill = document.createElement('div');
+      pill.className = 'cal-mode-pill';
+      pill.textContent = ruleText;
+      grid.appendChild(pill);
 
       const head = document.createElement('div');
       head.className = 'cal-head';
@@ -884,12 +933,29 @@
       meta.className = 'cal-meta';
       const helperText = orderType === 'Daily'
         ? `เลือกแล้ว ${targetArr.length}/1 วัน`
-        : `เลือกแล้ว ${targetArr.length} วัน (กดหัววัน จ.–อา. เพื่อเลือกทั้งวันในเดือน)`;
+        : `เลือกแล้ว ${targetArr.length} วัน`;
+
+      const quickBtnHtml = orderType === 'Weekly'
+        ? `<button class="btn-mini" type="button" onclick="selectNext7Days()">+ 7 วันถัดไป</button>`
+        : '';
+
       meta.innerHTML = `
         <span>${helperText}</span>
-        <button class="btn-mini" type="button" onclick="clearActiveDates()">ล้างวันที่</button>
+        <div>
+          ${quickBtnHtml}
+          <button class="btn-mini" type="button" onclick="clearActiveDates()">ล้างวันที่</button>
+        </div>
       `;
       grid.appendChild(meta);
+
+      const chipsBox = document.createElement('div');
+      chipsBox.className = 'cal-selected-chips';
+      if (targetArr.length) {
+        chipsBox.innerHTML = targetArr.map(d => `<span class="date-tag">${formatDateLabel(d)}</span>`).join('');
+      } else {
+        chipsBox.innerHTML = `<span class="muted" style="font-size:12px;">ยังไม่ได้เลือกวันที่ในปฏิทิน</span>`;
+      }
+      grid.appendChild(chipsBox);
 
       if (editingCartIndex !== null) {
         const doneBtn = document.createElement('button');
