@@ -23,6 +23,7 @@
       margin: 0;
       padding: 14px;
       padding-bottom: 32px;
+      touch-action: manipulation;
     }
     .header { text-align: center; margin-bottom: 12px; }
     .header h1 { font-size: 20px; margin: 0; letter-spacing: 0.3px; }
@@ -60,7 +61,7 @@
 
     label { display: block; font-size: 13px; font-weight: 600; margin: 10px 0 4px; }
     select, input, textarea {
-      width: 100%; padding: 10px;
+      width: 100%; padding: 10px 12px;
       border: 1px solid var(--border); border-radius: 10px;
       font-size: 16px; background: #fff; color: var(--primary);
     }
@@ -80,24 +81,47 @@
     }
     .day-tab.active { background: var(--primary); color: #fff; border-color: var(--primary); }
 
+    .qty-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 8px;
+      margin-top: 6px;
+    }
+    .qty-btn {
+      padding: 12px 0;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: #fff;
+      color: var(--primary);
+      font-size: 16px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+    .qty-btn.active {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+    }
+
     .btn-ghost {
-  width: 100%;
-  padding: 13px 14px;
-  margin-top: 12px;
-  border: none;
-  border-radius: 12px;
-  background: var(--accent);
-  color: #fff;
-  font-size: 15px;
-  font-weight: 700;
-  cursor: pointer;
-  box-shadow: 0 4px 10px rgba(111, 78, 55, 0.28);
-  transition: transform 0.1s ease, opacity 0.15s ease;
-}
-.btn-ghost:active {
-  transform: scale(0.98);
-  opacity: 0.92;
-}
+      width: 100%;
+      padding: 13px 14px;
+      margin-top: 12px;
+      border: none;
+      border-radius: 12px;
+      background: var(--accent);
+      color: #fff;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: 0 4px 10px rgba(111, 78, 55, 0.28);
+      transition: transform 0.1s ease, opacity 0.15s ease;
+    }
+    .btn-ghost:active {
+      transform: scale(0.98);
+      opacity: 0.92;
+    }
 
     .cart-list { margin-top: 8px; }
     .cart-row {
@@ -215,9 +239,9 @@
     <div class="card">
       <span class="badge-step">ขั้นตอน 1 / 2</span>
       <div class="tabs">
-        <button class="tab active" onclick="setOrderType('Daily', this)">เลือกวัน<br></button>
-        <button class="tab" onclick="setOrderType('Weekly', this)">รายสัปดาห์<br></button>
-        <button class="tab" onclick="setOrderType('Monthly', this)">รายเดือน<br></button>
+        <button class="tab active" onclick="setOrderType('Daily', this)">เลือกวัน<br><small>ราคาปกติ</small></button>
+        <button class="tab" onclick="setOrderType('Weekly', this)">รายสัปดาห์<br><small>5 วัน+ ลด 3%</small></button>
+        <button class="tab" onclick="setOrderType('Monthly', this)">รายเดือน<br><small>ลด 5%</small></button>
       </div>
 
       <div id="dailySection">
@@ -247,15 +271,15 @@
     </div>
 
     <div class="card" id="menuEditorCard">
-      <label id="editingDayLabel" style="margin-top:0; font-size:14px;">Menu เมนูเครื่องดื่ม</label>
+      <label id="editingDayLabel" style="margin-top:0; font-size:14px;">เลือกเมนูเครื่องดื่ม</label>
       <select id="menuSelect" onchange="onMenuChange()"></select>
 
       <div id="beanWrap">
-        <label>Beans เมล็ดกาแฟ</label>
+        <label>เลือกเมล็ดกาแฟ</label>
         <select id="beanSelect"></select>
       </div>
 
-      <label>Sweetness ความหวาน</label>
+      <label>ระดับความหวาน</label>
       <select id="sweetnessSelect">
         <option value="ไม่หวาน (0%)">ไม่หวาน (0%)</option>
         <option value="หวานน้อย (25%)">หวานน้อย (25%)</option>
@@ -264,9 +288,16 @@
       </select>
 
       <label>จำนวนแก้ว</label>
-      <input type="number" id="qtyInput" value="1" min="1">
+      <div class="qty-grid" id="qtyGrid">
+        <button type="button" class="qty-btn active" onclick="selectQty(1)">1</button>
+        <button type="button" class="qty-btn" onclick="selectQty(2)">2</button>
+        <button type="button" class="qty-btn" onclick="selectQty(3)">3</button>
+        <button type="button" class="qty-btn" onclick="selectQty(4)">4</button>
+        <button type="button" class="qty-btn" onclick="selectQty(5)">5</button>
+      </div>
+      <input type="hidden" id="qtyInput" value="1">
 
-      <button type="button" class="btn-ghost" onclick="addItemToCart()">+ เพิ่มลงตะกร้า </button>
+      <button type="button" class="btn-ghost" onclick="addItemToCart()">+ เพิ่มรายการนี้ลงตะกร้า (สั่งได้หลายเมนู)</button>
 
       <div id="cartSection" class="hidden" style="margin-top:12px;">
         <label style="margin-top:0;">รายการในตะกร้า (<span id="cartCount">0</span> รายการ)</label>
@@ -275,7 +306,7 @@
     </div>
 
     <div class="card">
-      <label style="margin-top:0;">อยากบอกอะไรกับพ่อค้า</label>
+      <label style="margin-top:0;">หมายเหตุเพิ่มเติม</label>
       <textarea id="noteInput" rows="2" placeholder="เช่น แยกน้ำแข็ง, รับช่วง 10:00 น."></textarea>
 
       <div class="summary-box" id="summaryBox" style="margin-top:12px;">กำลังโหลดข้อมูล...</div>
@@ -332,7 +363,7 @@
 
   <script>
     // ใส่ Web App URL (/exec) ล่าสุดของ Google Apps Script ที่นี่
-    const API_URL = 'https://script.google.com/macros/s/AKfycbxa4M7lhiKMdRIazsHlmEuopjb7znb2m-f_ExK8LkiqqxzcRg6OlPdUuboE33cfJMfnhA/exec';
+    const API_URL = 'REPLACE_WITH_YOUR_APPS_SCRIPT_EXEC_URL';
     const LIFF_ID = '2013454149-G8bDJ2Ax';
     const LIFF_URL = `https://liff.line.me/${LIFF_ID}`;
     const DAYS = ['จ.', 'อ.', 'พ.', 'พฤ.', 'ศ.', 'ส.', 'อา.'];
@@ -390,7 +421,6 @@
     }
 
     async function apiPost(body) {
-      // ใช้ text/plain เพื่อหลีกเลี่ยง CORS preflight ซับซ้อนกับ Apps Script
       const res = await fetch(API_URL, {
         method: 'POST',
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
@@ -409,7 +439,6 @@
 
       const greetingEl = document.getElementById('userGreeting');
 
-      // 1. โหลดเมนูและ QR จาก Apps Script API
       try {
         const initRes = await apiGet({ action: 'init' });
         if (initRes && initRes.ok) initData(initRes.data);
@@ -417,7 +446,6 @@
         console.log('Init API error:', e);
       }
 
-      // 2. ยืนยันตัวตนผ่าน LIFF บน origin ของ GitHub Pages โดยตรง
       try {
         if (window.liff && LIFF_ID) {
           await liff.init({ liffId: LIFF_ID });
@@ -556,6 +584,13 @@
       const menuIndex = parseInt(document.getElementById('menuSelect').value) || 0;
       const m = menus[menuIndex];
       document.getElementById('beanWrap').classList.toggle('hidden', !isCoffeeMenu(m));
+    }
+
+    function selectQty(num) {
+      document.getElementById('qtyInput').value = String(num);
+      document.querySelectorAll('.qty-btn').forEach((btn, idx) => {
+        btn.classList.toggle('active', idx + 1 === num);
+      });
     }
 
     function addItemToCart() {
@@ -771,6 +806,7 @@
         const res = data.result;
         cartByDay = { DAILY: [] };
         selectedWeekDays = [];
+        selectQty(1);
         renderCart();
         updateSummary();
         showAppModal(
