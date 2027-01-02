@@ -1145,17 +1145,7 @@
       document.getElementById('totalText').textContent = `${total.toLocaleString()} บ.`;
 
       const promoEl = document.getElementById('promoNote');
-      if (orderType === 'Monthly') {
-        promoEl.textContent = totalCups >= MONTHLY_MIN_CUPS
-          ? `✅ ครบ ${MONTHLY_MIN_CUPS} แก้วขึ้นไป รับส่วนลดรายเดือน 5% แล้ว`
-          : `ℹ️ รายเดือนต้องครบ ${MONTHLY_MIN_CUPS} แก้วจึงจะลด 5% (ขาดอีก ${MONTHLY_MIN_CUPS - totalCups} แก้ว)`;
-      } else if (orderType === 'Weekly') {
-        promoEl.textContent = totalCups >= WEEKLY_MIN_CUPS
-          ? `✅ ครบ ${WEEKLY_MIN_CUPS} แก้วขึ้นไป รับส่วนลดรายสัปดาห์ 3% แล้ว`
-          : `ℹ️ รายสัปดาห์ต้องสั่งครบ ${WEEKLY_MIN_CUPS} แก้วในสัปดาห์นั้นจึงจะลด 3% (ขาดอีก ${WEEKLY_MIN_CUPS - totalCups} แก้ว)`;
-      } else {
-        promoEl.textContent = '';
-      }
+      if (promoEl) promoEl.textContent = '';
     }
 
     function fileToBase64(file) {
@@ -1377,7 +1367,8 @@
         const opt = document.createElement('option');
         opt.value = val;
         const addText = Number(b.addPrice || 0) > 0 ? ` (+${b.addPrice} บ.)` : '';
-        opt.textContent = `${resolveBeanEmoji(b)} ${b.name}${addText}`;
+        const tasteText = b.tasteNote ? ` · ${b.tasteNote}` : '';
+        opt.textContent = `${resolveBeanEmoji(b)} ${b.name}${addText}${tasteText}`;
         beanSelect.appendChild(opt);
       });
       if (prevBeanVal) beanSelect.value = prevBeanVal;
