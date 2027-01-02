@@ -542,6 +542,7 @@
     const SHOP_QR_DRIVE_DOWNLOAD = `https://drive.google.com/uc?export=download&id=${SHOP_QR_FILE_ID}`;
     const SHOP_QR_LOCAL_FALLBACK = './qr.png';
     const MONTHLY_MIN_CUPS = 20;
+    const INIT_CACHE_KEY = 'pg_init_cache_v1';
 
     let lineProfile = { userId: 'GUEST', displayName: '' };
     let menusData = [];
@@ -672,7 +673,6 @@
     function isMenuRequiringBean(menu) {
       if (!menu) return true;
 
-      // 1) เช็กจากฟิลด์ requiresBean ก่อนเสมอ
       const rawFlag = menu.requiresBean ?? menu.requiresbean ?? menu.requires_bean ?? menu.needbean;
       if (rawFlag === false) return false;
       if (rawFlag === true) return true;
@@ -682,7 +682,6 @@
         if (['true', '1', 'yes', 'y', 'on', 'ต้อง', 'ใช้'].includes(f)) return true;
       }
 
-      // 2) เช็กจากหมวดหมู่ (Category)
       const cat = String(menu.category || '').trim().toLowerCase();
       if (
         cat.includes('tea') ||
@@ -1250,70 +1249,101 @@
       }
     }
 
+    function applyInitDataToUi(data) {
+      menusData = data.menus || [];
+      beansData = data.beans || [];
+      shopQrDataUrl = String(data.qrCodeDataUrl || '').trim();
+
+      const incomingAnn = data.announcements || {};
+      announcementsData = {
+        global: String(incomingAnn.global || '').trim(),
+        Daily: String(incomingAnn.Daily || '').trim(),
+        Weekly: String(incomingAnn.Weekly || '').trim(),
+        Monthly: String(incomingAnn.Monthly || '').trim()
+      };
+      renderAnnouncement();
+
+      const menuSelect = document.getElementById('menuSelect');
+      const prevMenuVal = menuSelect.value;
+      menuSelect.innerHTML = '<option value="" selected>-- กรุณาเลือก Menu เมนูเครื่องดื่ม --</option>';
+      menusData.forEach((m, idx) => {
+        const key = String(m.id || m.code || `${m.name}__${idx}`);
+        m._optKey = key;
+        const opt = document.createElement('option');
+        opt.value = key;
+        opt.textContent = `${resolveMenuEmoji(m)} ${m.name} (${m.price} บ.)`;
+        menuSelect.appendChild(opt);
+      });
+      if (prevMenuVal) menuSelect.value = prevMenuVal;
+      menuSelect.onchange = syncBeanFieldForMenu;
+
+      const beanSelect = document.getElementById('beanSelect');
+      const prevBeanVal = beanSelect.value;
+      beanSelect.innerHTML = '<option value="" selected>-- กรุณาเลือก Beans เมล็ดกาแฟ --</option>';
+      beansData.forEach(b => {
+        const val = String(b.id ?? b.code ?? b.name);
+        const opt = document.createElement('option');
+        opt.value = val;
+        const addText = Number(b.addPrice || 0) > 0 ? ` (+${b.addPrice} บ.)` : '';
+        opt.textContent = `${resolveBeanEmoji(b)} ${b.name}${addText}`;
+        beanSelect.appendChild(opt);
+      });
+      if (prevBeanVal) beanSelect.value = prevBeanVal;
+
+      syncBeanFieldForMenu();
+    }
+
     async function initApp() {
       renderAnnouncement();
       renderSchedule();
       syncBeanFieldForMenu();
       updateTotals();
 
+      // แสดงเมนูจากแคชในเครื่องทันที
       try {
-        await liff.init({ liffId: LIFF_ID });
-        if (liff.isLoggedIn()) {
-          const profile = await liff.getProfile();
-          lineProfile = { userId: profile.userId, displayName: profile.displayName };
-          document.getElementById('userGreeting').textContent = `สวัสดีคุณ ${profile.displayName}`;
-          document.getElementById('customerName').value = profile.displayName;
-        } else {
-          document.getElementById('userGreeting').textContent = 'โหมดทดลอง (ยังไม่ได้ล็อกอิน LINE)';
+        const cachedRaw = localStorage.getItem(INIT_CACHE_KEY);
+        if (cachedRaw) {
+          const cachedData = JSON.parse(cachedRaw);
+          if (cachedData && Array.isArray(cachedData.menus) && cachedData.menus.length) {
+            applyInitDataToUi(cachedData);
+          }
         }
-      } catch (e) {
-        document.getElementById('userGreeting').textContent = 'โหมดเบราว์เซอร์ทั่วไป';
-      }
+      } catch (e) {}
 
-      try {
-        const res = await fetch(`${API_URL}?action=init`);
-        const json = await res.json();
-        const data = json.data || {};
-        menusData = data.menus || [];
-        beansData = data.beans || [];
-        shopQrDataUrl = String(data.qrCodeDataUrl || '').trim();
+      // รัน liff.init() กับ fetch เมนูพร้อมกัน
+      const liffTask = (async () => {
+        try {
+          await liff.init({ liffId: LIFF_ID });
+          if (liff.isLoggedIn()) {
+            const profile = await liff.getProfile();
+            lineProfile = { userId: profile.userId, displayName: profile.displayName };
+            document.getElementById('userGreeting').textContent = `สวัสดีคุณ ${profile.displayName}`;
+            if (!document.getElementById('customerName').value) {
+              document.getElementById('customerName').value = profile.displayName;
+            }
+          } else {
+            document.getElementById('userGreeting').textContent = 'โหมดทดลอง (ยังไม่ได้ล็อกอิน LINE)';
+          }
+        } catch (e) {
+          document.getElementById('userGreeting').textContent = 'โหมดเบราว์เซอร์ทั่วไป';
+        }
+      })();
 
-        const incomingAnn = data.announcements || {};
-        announcementsData = {
-          global: String(incomingAnn.global || '').trim(),
-          Daily: String(incomingAnn.Daily || '').trim(),
-          Weekly: String(incomingAnn.Weekly || '').trim(),
-          Monthly: String(incomingAnn.Monthly || '').trim()
-        };
-        renderAnnouncement();
+      const dataTask = (async () => {
+        try {
+          const res = await fetch(`${API_URL}?action=init`);
+          const json = await res.json();
+          const data = json.data || {};
+          applyInitDataToUi(data);
+          try { localStorage.setItem(INIT_CACHE_KEY, JSON.stringify(data)); } catch (e) {}
+        } catch (err) {
+          if (!menusData.length) {
+            document.getElementById('userGreeting').textContent = '⚠️ โหลดเมนูไม่สำเร็จ';
+          }
+        }
+      })();
 
-        const menuSelect = document.getElementById('menuSelect');
-        menuSelect.innerHTML = '<option value="" selected>-- กรุณาเลือก Menu เมนูเครื่องดื่ม --</option>';
-        menusData.forEach((m, idx) => {
-          const key = String(m.id || m.code || `${m.name}__${idx}`);
-          m._optKey = key;
-          const opt = document.createElement('option');
-          opt.value = key;
-          opt.textContent = `${resolveMenuEmoji(m)} ${m.name} (${m.price} บ.)`;
-          menuSelect.appendChild(opt);
-        });
-        menuSelect.onchange = syncBeanFieldForMenu;
-
-        const beanSelect = document.getElementById('beanSelect');
-        beanSelect.innerHTML = '<option value="" selected>-- กรุณาเลือก Beans เมล็ดกาแฟ --</option>';
-        beansData.forEach(b => {
-          const val = String(b.id ?? b.code ?? b.name);
-          const opt = document.createElement('option');
-          opt.value = val;
-          const addText = Number(b.addPrice || 0) > 0 ? ` (+${b.addPrice} บ.)` : '';
-          opt.textContent = `${resolveBeanEmoji(b)} ${b.name}${addText}`;
-          beanSelect.appendChild(opt);
-        });
-
-        syncBeanFieldForMenu();
-      } catch (err) {
-        document.getElementById('userGreeting').textContent = '⚠️ โหลดเมนูไม่สำเร็จ';
-      }
+      await Promise.all([liffTask, dataTask]);
     }
 
     initApp();
