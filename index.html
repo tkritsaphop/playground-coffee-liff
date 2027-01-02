@@ -106,7 +106,6 @@
       background: #fff;
       color: var(--ink);
     }
-    
     .qty-grid {
       display: grid;
       grid-template-columns: repeat(5, 1fr);
@@ -317,18 +316,6 @@
       background: #fff;
       padding: 6px;
     }
-    .btn-download {
-      display: inline-block;
-      margin-top: 8px;
-      padding: 9px 14px;
-      border-radius: 10px;
-      background: #f3ece4;
-      color: var(--accent);
-      border: 1px solid #d9cbb9;
-      font-size: 13px;
-      font-weight: 700;
-      cursor: pointer;
-    }
     .slip-preview {
       display: none;
       margin-top: 8px;
@@ -473,7 +460,7 @@
       <select id="beanSelect">
         <option value="" selected>-- กรุณาเลือก Beans เมล็ดกาแฟ --</option>
       </select>
-      
+
       <label for="sweetnessSelect">🍯 Sweetness ระดับความหวาน</label>
       <select id="sweetnessSelect">
         <option value="" selected>-- กรุณาเลือก Sweetness ระดับความหวาน --</option>
@@ -520,14 +507,9 @@
         <div class="pay-summary" id="paymentSummaryText"></div>
 
         <div class="qr-box">
-          <div class="muted" style="margin-bottom:6px;">📱 สแกน QR Code เพื่อโอนเงิน</div>
+          <div class="muted" style="margin-bottom:6px;">📱 สแกน หรือกดค้างที่รูป QR Code เพื่อบันทึกภาพ</div>
           <img id="qrImg" alt="QR Code ร้าน Playground Coffee & Co" />
           <div class="muted" id="qrFallbackNote" style="margin-top:6px;"></div>
-          <div>
-            <button type="button" id="downloadQrBtn" class="btn-download" onclick="downloadShopQr()">
-              ⬇️ ดาวน์โหลด QR Code
-            </button>
-          </div>
         </div>
 
         <label for="slipInput">🧾 แนบรูปสลิปโอนเงิน (เพื่อยืนยันการสั่งออเดอร์)</label>
@@ -566,7 +548,6 @@
     let beansData = [];
     let announcementsData = { global: '', Daily: '', Weekly: '', Monthly: '' };
     let shopQrDataUrl = '';
-    let shopQrDownloadUrl = SHOP_QR_DRIVE_DOWNLOAD;
     let orderType = 'Daily';
     let selectedQty = 1;
     let selectedDays = [];
@@ -606,43 +587,6 @@
       setTimeout(() => {
         showPopup('ปิดหน้าต่างอัตโนมัติไม่ได้ในเบราว์เซอร์นี้ สามารถกดปุ่มย้อนกลับหรือปิดแท็บได้เลยครับ', 'ออกจากเมนู');
       }, 250);
-    }
-
-    function triggerFileDownload(href, fileName) {
-      const a = document.createElement('a');
-      a.href = href;
-      a.download = fileName;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-    }
-
-    async function downloadShopQr() {
-      const qrImg = document.getElementById('qrImg');
-      const fileName = 'Playground_Coffee_QR.png';
-
-      try {
-        const src = (qrImg && qrImg.src) ? qrImg.src : shopQrDataUrl;
-        if (src && src.startsWith('data:')) {
-          triggerFileDownload(src, fileName);
-          return;
-        }
-        const fetchUrl = src || SHOP_QR_DRIVE_DOWNLOAD;
-        const res = await fetch(fetchUrl, { mode: 'cors' });
-        if (res.ok) {
-          const blob = await res.blob();
-          const blobUrl = URL.createObjectURL(blob);
-          triggerFileDownload(blobUrl, fileName);
-          setTimeout(() => URL.revokeObjectURL(blobUrl), 4000);
-          return;
-        }
-      } catch (e) {}
-
-      window.open(shopQrDownloadUrl || SHOP_QR_DRIVE_VIEW, '_blank', 'noopener');
-      showPopup(
-        'หากเครื่องไม่ดาวน์โหลดอัตโนมัติ ให้กดค้างที่รูป QR Code แล้วเลือก "บันทึกรูปภาพ" ได้เลยครับ',
-        'ดาวน์โหลด QR Code'
-      );
     }
 
     function applyShopQrToUi() {
@@ -767,7 +711,7 @@
       const needsBean = !menu || isMenuRequiringBean(menu);
       const beanLabel = document.getElementById('beanLabel');
       const beanSelect = document.getElementById('beanSelect');
-     
+
       if (beanLabel) beanLabel.style.display = needsBean ? '' : 'none';
       if (beanSelect) {
         beanSelect.style.display = needsBean ? '' : 'none';
@@ -1333,7 +1277,6 @@
         menusData = data.menus || [];
         beansData = data.beans || [];
         shopQrDataUrl = String(data.qrCodeDataUrl || '').trim();
-        shopQrDownloadUrl = String(data.qrCodeDownloadUrl || '').trim() || SHOP_QR_DRIVE_DOWNLOAD;
 
         const incomingAnn = data.announcements || {};
         announcementsData = {
