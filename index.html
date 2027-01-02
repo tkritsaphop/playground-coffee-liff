@@ -735,23 +735,57 @@
       return fallbackBeanEmoji(bean && bean.name);
     }
 
+    function isMenuRequiringBean(menu) {
+      if (!menu) return true;
+
+      // 1) เช็กจากฟิลด์ requiresBean ก่อนเสมอ
+      const rawFlag = menu.requiresBean ?? menu.requiresbean ?? menu.requires_bean ?? menu.needbean;
+      if (rawFlag === false) return false;
+      if (rawFlag === true) return true;
+      if (rawFlag !== undefined && rawFlag !== null && String(rawFlag).trim() !== '') {
+        const f = String(rawFlag).trim().toLowerCase();
+        if (['false', '0', 'no', 'n', 'off', 'ไม่ต้อง', 'ไม่ใช้'].includes(f)) return false;
+        if (['true', '1', 'yes', 'y', 'on', 'ต้อง', 'ใช้'].includes(f)) return true;
+      }
+
+      // 2) เช็กจากหมวดหมู่ (Category)
+      const cat = String(menu.category || '').trim().toLowerCase();
+      if (
+        cat.includes('tea') ||
+        cat.includes('non-coffee') ||
+        cat.includes('non coffee') ||
+        cat.includes('noncoffee') ||
+        cat.includes('soda') ||
+        cat.includes('ชา') ||
+        cat.includes('โซดา')
+      ) {
+        return false;
+      }
+
+      return true;
+    }
+
     function getSelectedMenuObj() {
-      const menuVal = String(document.getElementById('menuSelect').value || '').trim();
+      const sel = document.getElementById('menuSelect');
+      const menuVal = String(sel ? sel.value : '').trim();
       if (!menuVal) return null;
-      return menusData.find(m => String(m.id ?? m.code ?? m.name) === menuVal) || null;
+      return menusData.find(m => String(m._optKey ?? m.id ?? m.code ?? m.name) === menuVal) || null;
     }
 
     function syncBeanFieldForMenu() {
       const menu = getSelectedMenuObj();
-      const needsBean = !menu || menu.requiresBean !== false;
+      const needsBean = !menu || isMenuRequiringBean(menu);
       const beanLabel = document.getElementById('beanLabel');
       const beanSelect = document.getElementById('beanSelect');
       const beanSkipNote = document.getElementById('beanSkipNote');
 
       if (beanLabel) beanLabel.style.display = needsBean ? '' : 'none';
-      if (beanSelect) beanSelect.style.display = needsBean ? '' : 'none';
+      if (beanSelect) {
+        beanSelect.style.display = needsBean ? '' : 'none';
+        beanSelect.disabled = !needsBean;
+        if (!needsBean) beanSelect.value = '';
+      }
       if (beanSkipNote) beanSkipNote.style.display = (!menu || needsBean) ? 'none' : 'block';
-      if (!needsBean && beanSelect) beanSelect.value = '';
     }
 
     function formatIsoDate(y, m, d) {
@@ -990,7 +1024,7 @@
 
       if (!menu) return showPopup('กรุณาเลือก Menu เมนูเครื่องดื่มก่อนครับ');
 
-      const needsBean = menu.requiresBean !== false;
+      const needsBean = isMenuRequiringBean(menu);
       let bean = { id: 'NONE', name: 'ไม่ใช้เมล็ดกาแฟ', addPrice: 0, emoji: '' };
 
       if (needsBean) {
@@ -1324,13 +1358,15 @@
 
         const menuSelect = document.getElementById('menuSelect');
         menuSelect.innerHTML = '<option value="" selected>-- กรุณาเลือก Menu เมนูเครื่องดื่ม --</option>';
-        menusData.forEach(m => {
-          const val = String(m.id ?? m.code ?? m.name);
+        menusData.forEach((m, idx) => {
+          const key = String(m.id || m.code || `${m.name}__${idx}`);
+          m._optKey = key;
           const opt = document.createElement('option');
-          opt.value = val;
+          opt.value = key;
           opt.textContent = `${resolveMenuEmoji(m)} ${m.name} (${m.price} บ.)`;
           menuSelect.appendChild(opt);
         });
+        menuSelect.onchange = syncBeanFieldForMenu;
 
         const beanSelect = document.getElementById('beanSelect');
         beanSelect.innerHTML = '<option value="" selected>-- กรุณาเลือก Beans เมล็ดกาแฟ --</option>';
