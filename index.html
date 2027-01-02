@@ -106,16 +106,7 @@
       background: #fff;
       color: var(--ink);
     }
-    .bean-skip-note {
-      display: none;
-      margin-top: 8px;
-      padding: 8px 12px;
-      border-radius: 10px;
-      font-size: 12px;
-      font-weight: 600;
-      background: #f3ece4;
-      color: var(--accent);
-    }
+    
     .qty-grid {
       display: grid;
       grid-template-columns: repeat(5, 1fr);
@@ -482,8 +473,7 @@
       <select id="beanSelect">
         <option value="" selected>-- กรุณาเลือก Beans เมล็ดกาแฟ --</option>
       </select>
-      <div class="bean-skip-note" id="beanSkipNote">🧋 เมนูนี้ไม่ต้องเลือกเมล็ดกาแฟ</div>
-
+      
       <label for="sweetnessSelect">🍯 Sweetness ระดับความหวาน</label>
       <select id="sweetnessSelect">
         <option value="" selected>-- กรุณาเลือก Sweetness ระดับความหวาน --</option>
@@ -777,15 +767,13 @@
       const needsBean = !menu || isMenuRequiringBean(menu);
       const beanLabel = document.getElementById('beanLabel');
       const beanSelect = document.getElementById('beanSelect');
-      const beanSkipNote = document.getElementById('beanSkipNote');
-
+     
       if (beanLabel) beanLabel.style.display = needsBean ? '' : 'none';
       if (beanSelect) {
         beanSelect.style.display = needsBean ? '' : 'none';
         beanSelect.disabled = !needsBean;
         if (!needsBean) beanSelect.value = '';
       }
-      if (beanSkipNote) beanSkipNote.style.display = (!menu || needsBean) ? 'none' : 'block';
     }
 
     function formatIsoDate(y, m, d) {
