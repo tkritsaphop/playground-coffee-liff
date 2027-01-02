@@ -1221,33 +1221,40 @@
     }
 
     async function toggleHistory() {
-      const card = document.getElementById('historyCard');
-      const nextShow = card.style.display !== 'block';
-      card.style.display = nextShow ? 'block' : 'none';
-      if (!nextShow) return;
+  const card = document.getElementById('historyCard');
+  const nextShow = card.style.display !== 'block';
+  card.style.display = nextShow ? 'block' : 'none';
+  if (!nextShow) return;
 
-      const listEl = document.getElementById('historyList');
-      listEl.textContent = 'กำลังโหลด...';
-      try {
-        const res = await fetch(`${API_URL}?action=history&userId=${encodeURIComponent(lineProfile.userId)}`);
-        const json = await res.json();
-        const orders = json.orders || [];
-        if (!orders.length) {
-          listEl.textContent = 'ยังไม่มีประวัติการสั่งซื้อครับ';
-          return;
-        }
-        listEl.innerHTML = orders.map(o => `
-          <div class="history-item">
-            <div><strong>${o.orderId}</strong> · ${o.status}</div>
-            <div class="muted">${o.orderType} | ${o.selectedDays}</div>
-            <div style="white-space:pre-line; margin-top:4px;">${o.itemsSummary}</div>
-            <div style="font-weight:700; margin-top:4px;">ยอด: ${Number(o.totalPrice || 0).toLocaleString()} บ.</div>
-          </div>
-        `).join('');
-      } catch (err) {
-        listEl.textContent = 'โหลดประวัติไม่สำเร็จ';
-      }
+  const listEl = document.getElementById('historyList');
+  listEl.textContent = 'กำลังโหลด...';
+  try {
+    const res = await fetch(`${API_URL}?action=history&userId=${encodeURIComponent(lineProfile.userId)}`);
+    const json = await res.json();
+    const orders = json.orders || [];
+    if (!orders.length) {
+      listEl.textContent = 'ยังไม่มีประวัติการสั่งซื้อครับ';
+      return;
     }
+
+    listEl.innerHTML = orders.map(o => {
+      // ลบลิงก์ Google Drive หรือ URL อื่น ๆ ออก (ถ้ามีปนมาในข้อความ)
+      const cleanItems = String(o.itemsSummary || '')
+        .replace(/https?:\/\/\S+/gi, '')
+        .replace(/\n{2,}/g, '\n')
+        .trim();
+
+      return `
+        <div class="history-item">
+          <div style="font-weight:700; margin-bottom:4px;">📅 วันที่สั่ง: ${o.orderDate || o.selectedDays || '-'}</div>
+          <div style="white-space:pre-line; line-height:1.5;">${cleanItems}</div>
+        </div>
+      `;
+    }).join('');
+  } catch (err) {
+    listEl.textContent = 'โหลดประวัติไม่สำเร็จ';
+  }
+}
 
     function applyInitDataToUi(data) {
       menusData = data.menus || [];
