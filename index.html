@@ -106,6 +106,17 @@
       background: #fff;
       color: var(--ink);
     }
+    .taste-note-box {
+      display: none;
+      margin-top: 6px;
+      padding: 8px 12px;
+      border-radius: 10px;
+      background: #f3ece4;
+      color: #4a2e16;
+      font-size: 12px;
+      font-weight: 600;
+      line-height: 1.4;
+    }
     .qty-grid {
       display: grid;
       grid-template-columns: repeat(5, 1fr);
@@ -174,6 +185,11 @@
       font-weight: 700;
       cursor: pointer;
     }
+    .cal-wk-btn.weekend {
+      background: #fff0f5;
+      color: #c2416d;
+      border-color: #f3c4d4;
+    }
     .cal-wk-btn:disabled {
       opacity: 0.45;
       cursor: not-allowed;
@@ -192,23 +208,26 @@
       font-size: 13px;
       font-weight: 700;
       cursor: pointer;
-      min-height: 44px;
+      min-height: 40px;
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      gap: 1px;
       color: var(--ink);
     }
-    .cal-day small { font-size: 9px; font-weight: 600; color: var(--muted); }
+    .cal-day.weekend {
+      background: #fff5f8;
+      color: #b83b65;
+      border-color: #f3c4d4;
+    }
     .cal-day.empty { border: 0; background: transparent; cursor: default; }
     .cal-day.past { opacity: 0.35; cursor: not-allowed; }
-    .cal-day.active {
+    .cal-day.active,
+    .cal-day.weekend.active {
       background: var(--accent);
       color: #fff;
       border-color: var(--accent);
     }
-    .cal-day.active small { color: #f6e7d8; }
     .cal-meta {
       display: flex;
       justify-content: space-between;
@@ -457,9 +476,10 @@
       </select>
 
       <label for="beanSelect" id="beanLabel">🌱 Beans เมล็ดกาแฟ</label>
-      <select id="beanSelect">
+      <select id="beanSelect" onchange="syncBeanTasteNote()">
         <option value="" selected>-- กรุณาเลือก Beans เมล็ดกาแฟ --</option>
       </select>
+      <div id="beanTasteNote" class="taste-note-box"></div>
 
       <label for="sweetnessSelect">🍯 Sweetness ระดับความหวาน</label>
       <select id="sweetnessSelect">
@@ -470,7 +490,7 @@
         <option value="100% หวานปกติ">🍯 100% หวานปกติ</option>
       </select>
 
-      <label>🔢 จำนวนแก้ว</label>
+      <label id="qtyLabel">🔢 จำนวนแก้ว</label>
       <div class="qty-grid" id="qtyGrid">
         <button class="qty-btn active" type="button" data-qty="1" onclick="setQty(1)">1</button>
         <button class="qty-btn" type="button" data-qty="2" onclick="setQty(2)">2</button>
@@ -541,6 +561,7 @@
     const SHOP_QR_DRIVE_VIEW = `https://drive.google.com/file/d/${SHOP_QR_FILE_ID}/view?usp=drive_link`;
     const SHOP_QR_DRIVE_DOWNLOAD = `https://drive.google.com/uc?export=download&id=${SHOP_QR_FILE_ID}`;
     const SHOP_QR_LOCAL_FALLBACK = './qr.png';
+    const WEEKLY_MIN_CUPS = 5;
     const MONTHLY_MIN_CUPS = 20;
     const INIT_CACHE_KEY = 'pg_init_cache_v1';
 
@@ -705,6 +726,30 @@
       return menusData.find(m => String(m._optKey ?? m.id ?? m.code ?? m.name) === menuVal) || null;
     }
 
+    function syncBeanTasteNote() {
+      const noteEl = document.getElementById('beanTasteNote');
+      const beanSelect = document.getElementById('beanSelect');
+      if (!noteEl || !beanSelect) return;
+
+      const val = String(beanSelect.value || '').trim();
+      if (!val || beanSelect.disabled) {
+        noteEl.style.display = 'none';
+        noteEl.textContent = '';
+        return;
+      }
+
+      const bean = beansData.find(b => String(b.id ?? b.code ?? b.name) === val);
+      const taste = bean && bean.tasteNote ? String(bean.tasteNote).trim() : '';
+      if (!taste) {
+        noteEl.style.display = 'none';
+        noteEl.textContent = '';
+        return;
+      }
+
+      noteEl.textContent = `✨ Taste Note: ${taste}`;
+      noteEl.style.display = 'block';
+    }
+
     function syncBeanFieldForMenu() {
       const menu = getSelectedMenuObj();
       const needsBean = !menu || isMenuRequiringBean(menu);
@@ -717,6 +762,7 @@
         beanSelect.disabled = !needsBean;
         if (!needsBean) beanSelect.value = '';
       }
+      syncBeanTasteNote();
     }
 
     function formatIsoDate(y, m, d) {
@@ -743,6 +789,7 @@
       if (editingCartIndex !== null && cart[editingCartIndex]) {
         cart[editingCartIndex].dates = nextArr;
         renderCart();
+        updateTotals();
       } else {
         selectedDays = nextArr;
       }
@@ -758,6 +805,10 @@
       document.querySelectorAll('.tab').forEach(el => {
         el.classList.toggle('active', el.dataset.type === type);
       });
+      const qtyLabel = document.getElementById('qtyLabel');
+      if (qtyLabel) {
+        qtyLabel.textContent = type === 'Daily' ? '🔢 จำนวนแก้ว' : '🔢 จำนวนแก้ว/วัน';
+      }
       renderAnnouncement();
       renderSchedule();
       renderCart();
@@ -860,7 +911,8 @@
       wkDefs.forEach(w => {
         const btn = document.createElement('button');
         btn.type = 'button';
-        btn.className = 'cal-wk-btn';
+        const isWeekend = (w.jsDay === 6 || w.jsDay === 0);
+        btn.className = 'cal-wk-btn' + (isWeekend ? ' weekend' : '');
         btn.disabled = orderType === 'Daily';
         btn.textContent = w.label;
         btn.onclick = () => toggleWeekdayInMonth(w.jsDay);
@@ -882,13 +934,18 @@
       }
 
       for (let day = 1; day <= daysInMonth; day++) {
+        const dt = new Date(calYear, calMonth, day);
+        const isWeekend = (dt.getDay() === 6 || dt.getDay() === 0);
         const iso = formatIsoDate(calYear, calMonth, day);
         const isPast = iso < todayIso;
         const cell = document.createElement('button');
         cell.type = 'button';
-        cell.className = 'cal-day' + (isPast ? ' past' : '') + (targetArr.includes(iso) ? ' active' : '');
+        cell.className = 'cal-day'
+          + (isWeekend ? ' weekend' : '')
+          + (isPast ? ' past' : '')
+          + (targetArr.includes(iso) ? ' active' : '');
         cell.disabled = isPast;
-        cell.innerHTML = `<span>${day}</span><small>${calMonth + 1}/${String(calYear + 543).slice(-2)}</small>`;
+        cell.innerHTML = `<span>${day}</span>`;
         cell.onclick = () => {
           if (orderType === 'Daily') {
             setActiveDatesTarget([iso]);
@@ -948,6 +1005,19 @@
       });
     }
 
+    function getItemDayCount(item) {
+      if (orderType === 'Daily') return 1;
+      return (item && Array.isArray(item.dates) && item.dates.length > 0) ? item.dates.length : 1;
+    }
+
+    function getItemTotalCups(item) {
+      return Number(item.qty || 1) * getItemDayCount(item);
+    }
+
+    function getItemLineTotal(item) {
+      return Number(item.unitPrice || 0) * getItemTotalCups(item);
+    }
+
     function addToCart() {
       const menu = getSelectedMenuObj();
       const beanVal = String(document.getElementById('beanSelect').value || '').trim();
@@ -968,7 +1038,6 @@
 
       const unitPrice = Number(menu.price || 0) + Number(bean.addPrice || 0);
       const qty = Number(selectedQty) || 1;
-      const lineTotal = unitPrice * qty;
 
       cart.push({
         menuId: menu.id ?? menu.name,
@@ -981,7 +1050,6 @@
         sweetness,
         qty,
         unitPrice,
-        lineTotal,
         dates: [...selectedDays]
       });
 
@@ -1027,6 +1095,12 @@
       }
       box.className = '';
       box.innerHTML = cart.map((item, i) => {
+        const dayCount = getItemDayCount(item);
+        const itemCups = getItemTotalCups(item);
+        const itemTotal = getItemLineTotal(item);
+        const qtyLabel = (orderType !== 'Daily' && dayCount > 1)
+          ? `${item.qty} แก้ว/วัน × ${dayCount} วัน = ${itemCups} แก้ว`
+          : `× ${item.qty}`;
         const tags = (item.dates && item.dates.length)
           ? item.dates.map(d => `<span class="date-tag">${formatDateLabel(d)}</span>`).join('')
           : `<span class="date-tag">ยังไม่ระบุวัน</span>`;
@@ -1035,13 +1109,13 @@
         return `
           <div class="cart-item">
             <div>
-              <div><strong>#${i + 1} ${item.menuEmoji} ${item.menuName}</strong> × ${item.qty}</div>
+              <div><strong>#${i + 1} ${item.menuEmoji} ${item.menuName}</strong> ${qtyLabel}</div>
               <div class="muted">${beanDesc}${item.sweetness}</div>
               <div class="cart-dates-row">${tags}</div>
               <button class="${editCls}" type="button" onclick="startEditCartDates(${i})">📅 เลือกวันเมนูนี้</button>
             </div>
             <div style="text-align:right;">
-              <div style="font-weight:700;">${item.lineTotal.toLocaleString()} บ.</div>
+              <div style="font-weight:700;">${itemTotal.toLocaleString()} บ.</div>
               <button class="btn-remove" type="button" onclick="removeCartItem(${i})">ลบ</button>
             </div>
           </div>
@@ -1050,17 +1124,17 @@
     }
 
     function getTotalCups() {
-      return cart.reduce((sum, item) => sum + Number(item.qty || 0), 0);
+      return cart.reduce((sum, item) => sum + getItemTotalCups(item), 0);
     }
 
     function computeDiscount(subtotal, type, totalCups) {
-      if (type === 'Weekly') return Math.round(subtotal * 0.03);
+      if (type === 'Weekly') return totalCups >= WEEKLY_MIN_CUPS ? Math.round(subtotal * 0.03) : 0;
       if (type === 'Monthly') return totalCups >= MONTHLY_MIN_CUPS ? Math.round(subtotal * 0.05) : 0;
       return 0;
     }
 
     function updateTotals() {
-      const subtotal = cart.reduce((s, x) => s + Number(x.lineTotal || 0), 0);
+      const subtotal = cart.reduce((s, x) => s + getItemLineTotal(x), 0);
       const totalCups = getTotalCups();
       const discount = computeDiscount(subtotal, orderType, totalCups);
       const total = Math.max(0, subtotal - discount);
@@ -1076,7 +1150,9 @@
           ? `✅ ครบ ${MONTHLY_MIN_CUPS} แก้วขึ้นไป รับส่วนลดรายเดือน 5% แล้ว`
           : `ℹ️ รายเดือนต้องครบ ${MONTHLY_MIN_CUPS} แก้วจึงจะลด 5% (ขาดอีก ${MONTHLY_MIN_CUPS - totalCups} แก้ว)`;
       } else if (orderType === 'Weekly') {
-        promoEl.textContent = 'ℹ️ รายสัปดาห์รับส่วนลด 3%';
+        promoEl.textContent = totalCups >= WEEKLY_MIN_CUPS
+          ? `✅ ครบ ${WEEKLY_MIN_CUPS} แก้วขึ้นไป รับส่วนลดรายสัปดาห์ 3% แล้ว`
+          : `ℹ️ รายสัปดาห์ต้องสั่งครบ ${WEEKLY_MIN_CUPS} แก้วในสัปดาห์นั้นจึงจะลด 3% (ขาดอีก ${WEEKLY_MIN_CUPS - totalCups} แก้ว)`;
       } else {
         promoEl.textContent = '';
       }
@@ -1106,16 +1182,22 @@
       const customerName = document.getElementById('customerName').value.trim() || lineProfile.displayName || 'ลูกค้า';
       const note = document.getElementById('noteInput').value.trim();
 
-      const subtotal = cart.reduce((s, x) => s + Number(x.lineTotal || 0), 0);
+      const subtotal = cart.reduce((s, x) => s + getItemLineTotal(x), 0);
       const totalCups = getTotalCups();
       const discount = computeDiscount(subtotal, orderType, totalCups);
       const totalPrice = Math.max(0, subtotal - discount);
 
       const itemsSummary = cart.map((x, i) => {
         const itemDates = (x.dates && x.dates.length) ? x.dates : allDates;
+        const dayCount = orderType === 'Daily' ? 1 : Math.max(1, itemDates.length);
+        const itemCups = Number(x.qty || 1) * dayCount;
+        const itemTotal = Number(x.unitPrice || 0) * itemCups;
         const dText = itemDates.map(formatDateLabel).join(', ');
         const beanPart = x.requiresBean ? `${x.beanEmoji} ${x.beanName}, ` : '';
-        return `#${i + 1} ${x.menuEmoji} ${x.menuName} (${beanPart}${x.sweetness}) × ${x.qty} = ${x.lineTotal} บ. [วันรับ: ${dText}]`;
+        const qtyText = (orderType !== 'Daily' && dayCount > 1)
+          ? `${x.qty} แก้ว/วัน × ${dayCount} วัน (${itemCups} แก้ว)`
+          : `${x.qty} แก้ว`;
+        return `#${i + 1} ${x.menuEmoji} ${x.menuName} (${beanPart}${x.sweetness}) · ${qtyText} = ${itemTotal.toLocaleString()} บ. [วันรับ: ${dText}]`;
       }).join('\n');
 
       pendingOrderPayload = {
@@ -1221,40 +1303,43 @@
     }
 
     async function toggleHistory() {
-  const card = document.getElementById('historyCard');
-  const nextShow = card.style.display !== 'block';
-  card.style.display = nextShow ? 'block' : 'none';
-  if (!nextShow) return;
+      const card = document.getElementById('historyCard');
+      const nextShow = card.style.display !== 'block';
+      card.style.display = nextShow ? 'block' : 'none';
+      if (!nextShow) return;
 
-  const listEl = document.getElementById('historyList');
-  listEl.textContent = 'กำลังโหลด...';
-  try {
-    const res = await fetch(`${API_URL}?action=history&userId=${encodeURIComponent(lineProfile.userId)}`);
-    const json = await res.json();
-    const orders = json.orders || [];
-    if (!orders.length) {
-      listEl.textContent = 'ยังไม่มีประวัติการสั่งซื้อครับ';
-      return;
+      const listEl = document.getElementById('historyList');
+      listEl.textContent = 'กำลังโหลด...';
+      try {
+        const res = await fetch(`${API_URL}?action=history&userId=${encodeURIComponent(lineProfile.userId)}`);
+        const json = await res.json();
+        const orders = json.orders || [];
+        if (!orders.length) {
+          listEl.textContent = 'ยังไม่มีประวัติการสั่งซื้อครับ';
+          return;
+        }
+
+        listEl.innerHTML = orders.map(o => {
+          const cleanDate = String(o.timestamp || '-')
+            .replace(/\s*GMT[+-]\d{4}.*$/i, '')
+            .trim();
+
+          const cleanItems = String(o.items || '')
+            .replace(/https?:\/\/\S+/gi, '')
+            .replace(/\n{2,}/g, '\n')
+            .trim();
+
+          return `
+            <div class="history-item">
+              <div style="font-weight:700; margin-bottom:4px;">📅 ${cleanDate}</div>
+              <div style="white-space:pre-line; line-height:1.5;">${cleanItems || '- ไม่มีรายละเอียดเมนู -'}</div>
+            </div>
+          `;
+        }).join('');
+      } catch (err) {
+        listEl.textContent = 'โหลดประวัติไม่สำเร็จ';
+      }
     }
-
-    listEl.innerHTML = orders.map(o => {
-      // ลบลิงก์ Google Drive หรือ URL อื่น ๆ ออก (ถ้ามีปนมาในข้อความ)
-      const cleanItems = String(o.itemsSummary || '')
-        .replace(/https?:\/\/\S+/gi, '')
-        .replace(/\n{2,}/g, '\n')
-        .trim();
-
-      return `
-        <div class="history-item">
-          <div style="font-weight:700; margin-bottom:4px;">📅 วันที่สั่ง: ${o.orderDate || o.selectedDays || '-'}</div>
-          <div style="white-space:pre-line; line-height:1.5;">${cleanItems}</div>
-        </div>
-      `;
-    }).join('');
-  } catch (err) {
-    listEl.textContent = 'โหลดประวัติไม่สำเร็จ';
-  }
-}
 
     function applyInitDataToUi(data) {
       menusData = data.menus || [];
@@ -1296,6 +1381,7 @@
         beanSelect.appendChild(opt);
       });
       if (prevBeanVal) beanSelect.value = prevBeanVal;
+      beanSelect.onchange = syncBeanTasteNote;
 
       syncBeanFieldForMenu();
     }
@@ -1306,7 +1392,6 @@
       syncBeanFieldForMenu();
       updateTotals();
 
-      // แสดงเมนูจากแคชในเครื่องทันที
       try {
         const cachedRaw = localStorage.getItem(INIT_CACHE_KEY);
         if (cachedRaw) {
@@ -1317,7 +1402,6 @@
         }
       } catch (e) {}
 
-      // รัน liff.init() กับ fetch เมนูพร้อมกัน
       const liffTask = (async () => {
         try {
           await liff.init({ liffId: LIFF_ID });
